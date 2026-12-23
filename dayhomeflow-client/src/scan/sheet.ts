@@ -1,0 +1,133 @@
+import { addDays, dateKey } from "../lib/dates";
+import { prepareCell } from "./cells";
+import { isSure, readDropOff, readHours, readMark, readName, readPickUp } from "./decode";
+import type { Answer, KnownChild, Reading } from "./decode";
+import type { Gray } from "./image";
+import { ownStrokes } from "./spill";
+import { findTable, SheetError } from "./table";
+
+/** What the model is asked to read. Returns one reading per cell, in the same order. */
+export type Reader = (cells: Float32Array[]) => Promise<Reading[]>;
+
+export type SheetKind = "day" | "week" | "month";
+
+/** One child on one day. `day` counts from 0: the first day the sheet covers. */
+export type SheetEntry = {
+  name: string;
+  /** False when the name was a guess, or isn't on the educator's list. */
+  nameIsSure: boolean;
+  day: number;
+  absent: boolean;
+  dropOff: string;
+  pickUp: string;
+  totalHours: string;
+  unclear: string[];
+};
+
+export type SheetReading = { kind: SheetKind; days: number; cells: number; entries: SheetEntry[] };
+
+type Layout = { kind: SheetKind; days: number; paired: boolean };
+
+/** Works out what kind of sheet this is from its columns. The first is always the name. */
+function findLayout(columns: number): Layout | null {
+  const rest = columns - 1;
+  if (rest === 2) return { kind: "day", days: 1, paired: true };
+  if (rest === 10 || rest === 12 || rest === 14) return { kind: "week", days: rest / 2, paired: true };
+  if (rest === 5 || rest === 7) return { kind: "week", days: rest, paired: false };
+  if (rest >= 28 && rest <= 32) return { kind: "month", days: Math.min(rest, 31), paired: false };
+  return null;
+}
+
+/** Header rows sit at the top and are clearly shorter than the rows people write in. */
+function writingRows(rows: number[]): [number, number][] {
+  const spans = rows.slice(1).map((y, i): [number, number] => [rows[i], y]);
+  const heights = spans.map(([a, b]) => b - a).sort((a, b) => a - b);
+  const typical = heights[Math.floor(heights.length * 0.6)];
+  let start = 0;
+  while (start < spans.length && spans[start][1] - spans[start][0] < typical * 0.7) start++;
+  return spans.slice(start).filter(([a, b]) => b - a > typical * 0.5);
+}
+
+export async function readSheet(photo: Gray, children: KnownChild[], read: Reader): Promise<SheetReading> {
+  const table = findTable(photo, (columns) => findLayout(columns) !== null);
+  const layout = findLayout(table.columns.length - 1)!;
+
+  // Collect every cell with writing in it, then read them together.
+  const cells: Float32Array[] = [];
+  const place = (cell: Float32Array | null) => (cell ? cells.push(cell) - 1 : -1);
+  const width = layout.paired ? 2 : 1;
+  const plan = writingRows(table.rows).map((row) => {
+    const cut = ownStrokes(table, row);
+    const cell = (from: number, to: number) => place(prepareCell(cut(from, to)));
+    return {
+      name: cell(0, 1),
+      days: Array.from({ length: layout.days }, (_, d) => {
+        const from = 1 + d * width;
+        return {
+          first: cell(from, from + 1),
+          second: layout.paired ? cell(from + 1, from + 2) : -1,
+          // "Absent" is often written right across both boxes.
+          both: layout.paired ? cell(from, from + 2) : -1
+        };
+      })
+    };
+  });
+  if (cells.length === 0) throw new SheetError("No writing was found on this sheet.");
+
+  const readings = await read(cells);
+  const entries: SheetEntry[] = [];
+
+  for (const line of plan) {
+    if (line.name < 0) continue; // An unused row.
+    const name = readName(readings[line.name], children);
+    const nameIsSure = name.confidence > 0.9;
+
+    line.days.forEach((box, day) => {
+      if (box.first < 0 && box.second < 0) return;
+      const entry: SheetEntry = { name: name.value, nameIsSure, day, absent: false, dropOff: "", pickUp: "", totalHours: "", unclear: [] };
+
+      if (!layout.paired) {
+        const answer = readHours(readings[box.first]);
+        if (answer.value === "off") return;
+        if (answer.value === "absent") entry.absent = true;
+        else entry.totalHours = answer.value;
+        if (!isSure(answer, "hours")) entry.unclear.push("total_hours");
+        entries.push(entry);
+        return;
+      }
+
+      const mark = box.both >= 0 ? readMark(readings[box.both]) : null;
+      const start = box.first >= 0 ? readDropOff(readings[box.first]) : null;
+      const end = box.second >= 0 ? readPickUp(readings[box.second]) : null;
+      const isMark = (answer: Answer | null) => answer?.value === "absent" || answer?.value === "off";
+
+      // A word across both boxes reads well as a mark and badly as two times.
+      const timeStretch = (start?.stretch ?? 6) + (end?.stretch ?? 6);
+      if (mark && ((isMark(start) && !end) || (isMark(end) && !start) || mark.stretch < Math.min(6, timeStretch - 1))) {
+        const answer = isMark(start) && !end ? start! : isMark(end) && !start ? end! : mark;
+        if (answer.value === "off") return;
+        entry.absent = true;
+        if (!isSure(answer, "dropOff")) entry.unclear.push("absent");
+        entries.push(entry);
+        return;
+      }
+
+      if (start && !isMark(start)) entry.dropOff = start.value;
+      if (end && !isMark(end)) entry.pickUp = end.value;
+      if (start && (!isSure(start, "dropOff") || isMark(start))) entry.unclear.push("drop_off");
+      if (end && (!isSure(end, "pickUp") || isMark(end))) entry.unclear.push("pick_up");
+      entries.push(entry);
+    });
+  }
+
+  if (entries.length === 0) throw new SheetError("No attendance was found on this sheet.");
+  const doubtful = entries.filter((entry) => entry.unclear.length > 0).length;
+  if (entries.length >= 4 && doubtful > entries.length * 0.6) {
+    throw new SheetError("Most of this sheet couldn't be read. Check that none of it is cut off, then try a sharper photo.");
+  }
+  return { kind: layout.kind, days: layout.days, cells: cells.length, entries };
+}
+
+/** The calendar date for a sheet's nth day. */
+export const entryDate = (kind: SheetKind, start: string, day: number) =>
+  kind === "month" ? dateKey(Number(start.slice(0, 4)), Number(start.slice(5, 7)), day + 1) : addDays(start, day);

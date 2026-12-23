@@ -3,8 +3,8 @@ using System.ComponentModel.DataAnnotations;
 namespace DayhomeFlowApi.Models;
 
 /// <summary>
-/// One reading of a paper sheet. Used for daily limits, cost and accuracy.
-/// Never holds the photo or anything written on it.
+/// One reading of a paper sheet. Used to see how accurate the model is.
+/// Never holds the photo (which stays on the device) or anything written on it.
 /// </summary>
 public class ScanRun
 {
@@ -21,13 +21,9 @@ public class ScanRun
     public string Model { get; set; } = string.Empty;
 
     [MaxLength(20)]
-    public string Status { get; set; } = "Started";
+    public string Status { get; set; } = "Read";
 
     public int DurationMs { get; set; }
-
-    public int InputTokens { get; set; }
-
-    public int OutputTokens { get; set; }
 
     public int EntryCount { get; set; }
 

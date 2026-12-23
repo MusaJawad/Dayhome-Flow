@@ -2,6 +2,46 @@ using System.ComponentModel.DataAnnotations;
 
 namespace DayhomeFlowApi.Dtos;
 
+/// <summary>What the model on the device read, before any checks.</summary>
+public class ScannedSheetDto
+{
+    [Required]
+    [MaxLength(60)]
+    public string Model { get; set; } = string.Empty;
+
+    /// <summary>The educator's own date, which can differ from the server's.</summary>
+    public DateOnly Today { get; set; }
+
+    [Range(0, 3_600_000)]
+    public int DurationMs { get; set; }
+
+    [Required]
+    [MinLength(1)]
+    [MaxLength(500)]
+    public List<ScannedEntryDto> Entries { get; set; } = new();
+}
+
+public class ScannedEntryDto
+{
+    [Required(AllowEmptyStrings = true)]
+    [MaxLength(100)]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>True when the model guessed the name, so the educator should confirm it.</summary>
+    public bool NameUnsure { get; set; }
+
+    public DateOnly Date { get; set; }
+    public bool Absent { get; set; }
+    public TimeOnly? DropOff { get; set; }
+    public TimeOnly? PickUp { get; set; }
+
+    [Range(0, 24)]
+    public decimal? TotalHours { get; set; }
+
+    /// <summary>True when the model wasn't sure of something in this entry.</summary>
+    public bool Unclear { get; set; }
+}
+
 public class ScanResultDto
 {
     public int ScanId { get; set; }

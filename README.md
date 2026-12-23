@@ -40,6 +40,8 @@ Insert provider, child, parent, month, year, and attendance information into exp
 
 Isolate records by authenticated provider account
 
+Scan a handwritten attendance sheet: a handwriting model trained for this project reads it in the browser, and the photo never leaves the device ([how it works](ml/scan/README.md))
+
 Architecture
 
 flowchart LR
