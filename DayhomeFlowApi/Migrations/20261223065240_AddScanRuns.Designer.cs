@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace DayhomeFlowApi.Migrations
 {
     [DbContext(typeof(DayhomeFlowContext))]
-    [Migration("20261223062618_AddScanRuns")]
+    [Migration("20261223065240_AddScanRuns")]
     partial class AddScanRuns
     {
         /// <inheritdoc />
@@ -248,16 +248,10 @@ namespace DayhomeFlowApi.Migrations
                     b.Property<int>("FlaggedCount")
                         .HasColumnType("integer");
 
-                    b.Property<int>("InputTokens")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Model")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
-
-                    b.Property<int>("OutputTokens")
-                        .HasColumnType("integer");
 
                     b.Property<int>("SavedCount")
                         .HasColumnType("integer");

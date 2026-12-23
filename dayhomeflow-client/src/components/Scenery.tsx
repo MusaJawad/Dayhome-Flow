@@ -28,7 +28,7 @@ export function Sunrise() {
       <svg className="layer pasture" viewBox="0 0 1440 220" preserveAspectRatio="none">
         <path d="M0 220V60c220 62 400 66 640 26S1160 6 1440 70v150z" />
       </svg>
-      <div className="layer field">
+      <div className="layer meadow">
         <svg viewBox="0 0 1440 300" preserveAspectRatio="xMidYMin slice">
           <path d="M0 300V46C260 4 520 6 760 30s460 28 680-12v282z" />
           {flowers.map((f, i) => <circle key={i} cx={f.x} cy={f.y} r={f.r} />)}

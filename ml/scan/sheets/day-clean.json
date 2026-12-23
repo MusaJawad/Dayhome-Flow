@@ -25,6 +25,7 @@
  ],
  "entries": [
   {
+   "child": "Ayaan",
    "name": "Ayaan",
    "date": "2026-11-12",
    "absent": false,
@@ -33,6 +34,7 @@
    "total_hours": ""
   },
   {
+   "child": "Sophie",
    "name": "Sophie",
    "date": "2026-11-12",
    "absent": false,
@@ -41,6 +43,7 @@
    "total_hours": ""
   },
   {
+   "child": "Mateo",
    "name": "Mateo",
    "date": "2026-11-12",
    "absent": true,
@@ -49,6 +52,7 @@
    "total_hours": ""
   },
   {
+   "child": "Harper",
    "name": "Harper",
    "date": "2026-11-12",
    "absent": false,
@@ -57,6 +61,7 @@
    "total_hours": ""
   },
   {
+   "child": "Noah",
    "name": "Noah",
    "date": "2026-11-12",
    "absent": false,

@@ -22,8 +22,7 @@ export type ReviewRow = {
 
 const notesFor: Record<string, string> = {
   unclear: "The writing was hard to read.",
-  "odd-hours": "Unusual hours for one day.",
-  "other-month": "This date is in a different month."
+  "odd-hours": "Unusual hours for one day."
 };
 
 const fingerprint = (row: Pick<ReviewRow, "date" | "wasPresent" | "dropOff" | "pickUp">) =>

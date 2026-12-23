@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Security.Claims;
 using DayhomeFlowApi.Data;
 using DayhomeFlowApi.Dtos;
@@ -10,92 +9,54 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DayhomeFlowApi.Controllers;
 
-/// <summary>Reads a photo of a paper sheet, then saves only what the educator approves.</summary>
+/// <summary>
+/// Checks what the model on the educator's device read, then saves only what they approve.
+/// Photos never reach the server.
+/// </summary>
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class ScansController(
-    DayhomeFlowContext context,
-    SheetReader reader,
-    IConfiguration configuration) : ControllerBase
+public class ScansController(DayhomeFlowContext context) : ControllerBase
 {
-    private const long MaxPhotoBytes = 6 * 1024 * 1024;
+    private const int MaxScansPerDay = 100;
 
+    /// <summary>Lets the website show scanning only when this version of the server is running.</summary>
     [HttpGet("status")]
-    public ActionResult Status() => Ok(new { available = IsAvailable() });
+    public ActionResult Status() => Ok(new { available = true });
 
     [HttpPost]
-    [RequestSizeLimit(MaxPhotoBytes + 64 * 1024)]
-    public async Task<ActionResult<ScanResultDto>> Read(
-        [FromForm] IFormFile? photo, [FromForm] int year, [FromForm] int month, [FromForm] DateOnly today,
-        CancellationToken cancellationToken)
+    public async Task<ActionResult<ScanResultDto>> Check(ScannedSheetDto sheet)
     {
-        if (!IsAvailable()) return NotFound(new { message = "Photo scanning isn't turned on for your account yet." });
-        if (month is < 1 or > 12 || year is < 2000 or > 2100) return BadRequest(new { message = "Choose a month." });
-        if (photo == null || photo.Length is 0 or > MaxPhotoBytes)
-            return BadRequest(new { message = "Choose a photo smaller than 6 MB." });
+        var userId = GetUserId();
+        var since = DateTime.UtcNow.AddDays(-1);
+        if (await context.ScanRuns.CountAsync(s => s.UserId == userId && s.CreatedAt > since) >= MaxScansPerDay)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new { message = "That's the limit for sheets today. Try again tomorrow." });
+        }
+        if (sheet.Entries.Any(entry => entry.Date.Year is < 2000 or > 2100)) return BadRequest(new { message = "Check the date." });
 
         // "Today" comes from the educator's device. Allow a day either way for time zones.
         var utcToday = DateOnly.FromDateTime(DateTime.UtcNow);
-        if (Math.Abs(today.DayNumber - utcToday.DayNumber) > 1) today = utcToday;
+        var today = Math.Abs(sheet.Today.DayNumber - utcToday.DayNumber) > 1 ? utcToday : sheet.Today;
 
-        using var buffer = new MemoryStream();
-        await photo.CopyToAsync(buffer, cancellationToken);
-        var image = buffer.ToArray();
+        var children = await context.Children.Where(c => c.UserId == userId && c.IsActive).ToListAsync();
+        var first = ToUtc(sheet.Entries.Min(entry => entry.Date));
+        var last = ToUtc(sheet.Entries.Max(entry => entry.Date));
+        var existing = await LoadDays(userId, first, last);
 
-        // Trust the bytes, not the file name or the browser's label.
-        if (DetectType(image) is not { } mediaType)
-            return BadRequest(new { message = "That file isn't a JPEG, PNG or WebP photo." });
-
-        var userId = GetUserId();
-        var since = DateTime.UtcNow.AddDays(-1);
-        var usedByUser = await context.ScanRuns.CountAsync(s => s.UserId == userId && s.CreatedAt > since, cancellationToken);
-        var usedByAll = await context.ScanRuns.CountAsync(s => s.CreatedAt > since, cancellationToken);
-
-        if (usedByUser >= configuration.GetValue("Vision:DailyLimitPerUser", 15) ||
-            usedByAll >= configuration.GetValue("Vision:DailyLimitTotal", 100))
+        var rows = ScanPipeline.Check(sheet.Entries, today, children, existing);
+        var run = new ScanRun
         {
-            return StatusCode(StatusCodes.Status429TooManyRequests,
-                new { message = "That's the limit for photos today. Try again tomorrow, or enter times by hand." });
-        }
-
-        var run = new ScanRun { UserId = userId, CreatedAt = DateTime.UtcNow, Model = reader.Model };
+            UserId = userId,
+            CreatedAt = DateTime.UtcNow,
+            Model = sheet.Model,
+            DurationMs = sheet.DurationMs,
+            EntryCount = rows.Count,
+            FlaggedCount = rows.Count(row => row.Issues.Count > 0)
+        };
         context.ScanRuns.Add(run);
-        await context.SaveChangesAsync(cancellationToken);
-
-        var timer = Stopwatch.StartNew();
-        SheetReaderResult result;
-        try
-        {
-            result = await reader.ReadAsync(image, mediaType, year, month, cancellationToken);
-        }
-        catch (SheetReaderException exception)
-        {
-            await Finish(run, "Failed", timer);
-            return StatusCode(StatusCodes.Status502BadGateway, new { message = exception.Message });
-        }
-
-        run.InputTokens = result.InputTokens;
-        run.OutputTokens = result.OutputTokens;
-
-        if (!result.Reading.IsAttendanceSheet || result.Reading.Entries.Count == 0)
-        {
-            await Finish(run, "Empty", timer);
-            return UnprocessableEntity(new { message = "No attendance was found in this photo. Fit the whole sheet in the frame, in good light." });
-        }
-
-        var children = await context.Children.Where(c => c.UserId == userId && c.IsActive).ToListAsync(cancellationToken);
-        var existing = (await context.AttendanceRecords
-                .Where(a => a.UserId == userId)
-                .Where(a => a.Date >= StartOf(year, month).AddMonths(-1) && a.Date < StartOf(year, month).AddMonths(2))
-                .ToListAsync(cancellationToken))
-            .GroupBy(a => (a.ChildId, DateOnly.FromDateTime(a.Date)))
-            .ToDictionary(g => g.Key, g => g.First());
-
-        var rows = ScanPipeline.Check(result.Reading, year, month, today, children, existing);
-        run.EntryCount = rows.Count;
-        run.FlaggedCount = rows.Count(row => row.Issues.Count > 0);
-        await Finish(run, "Read", timer);
+        await context.SaveChangesAsync();
 
         return Ok(new ScanResultDto { ScanId = run.Id, Rows = rows });
     }
@@ -105,7 +66,7 @@ public class ScansController(
     {
         var userId = GetUserId();
         var run = await context.ScanRuns.FirstOrDefaultAsync(s => s.Id == dto.ScanId && s.UserId == userId);
-        if (run == null) return NotFound(new { message = "Scan not found. Take the photo again." });
+        if (run == null) return NotFound(new { message = "Scan not found. Scan the sheet again." });
         if (run.Status == "Saved") return BadRequest(new { message = "This sheet was already saved." });
 
         await using var transaction = await context.Database.BeginTransactionAsync();
@@ -138,10 +99,7 @@ public class ScansController(
 
         var first = ToUtc(days.Keys.Min(key => key.Item2));
         var last = ToUtc(days.Keys.Max(key => key.Item2));
-        var existing = (await context.AttendanceRecords
-                .Where(a => a.UserId == userId && a.Date >= first && a.Date <= last).ToListAsync())
-            .GroupBy(a => (a.ChildId, DateOnly.FromDateTime(a.Date)))
-            .ToDictionary(g => g.Key, g => g.First());
+        var existing = await LoadDays(userId, first, last);
 
         foreach (var ((childId, date), row) in days)
         {
@@ -170,35 +128,11 @@ public class ScansController(
         return Ok(new { saved = days.Count, childrenAdded = newChildren.Count });
     }
 
-    /// <summary>Needs an API key. If Vision:AllowedEmails is set, only those accounts can scan.</summary>
-    private bool IsAvailable()
-    {
-        if (!reader.IsConfigured) return false;
+    private async Task<Dictionary<(int, DateOnly), AttendanceRecord>> LoadDays(int userId, DateTime first, DateTime last) =>
+        (await context.AttendanceRecords.Where(a => a.UserId == userId && a.Date >= first && a.Date <= last).ToListAsync())
+        .GroupBy(a => (a.ChildId, DateOnly.FromDateTime(a.Date)))
+        .ToDictionary(g => g.Key, g => g.First());
 
-        var allowed = configuration["Vision:AllowedEmails"];
-        if (string.IsNullOrWhiteSpace(allowed)) return true;
-
-        var email = User.FindFirstValue(ClaimTypes.Email);
-        return allowed.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .Contains(email, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private async Task Finish(ScanRun run, string status, Stopwatch timer)
-    {
-        run.Status = status;
-        run.DurationMs = (int)timer.ElapsedMilliseconds;
-        await context.SaveChangesAsync();
-    }
-
-    private static string? DetectType(byte[] bytes) => bytes switch
-    {
-        [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",
-        [0x89, 0x50, 0x4E, 0x47, ..] => "image/png",
-        [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..] => "image/webp",
-        _ => null
-    };
-
-    private static DateTime StartOf(int year, int month) => new(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
     private static DateTime ToUtc(DateOnly date) => date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
     private int GetUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 }

@@ -25,6 +25,7 @@
  ],
  "entries": [
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-03",
    "absent": true,
@@ -33,6 +34,7 @@
    "total_hours": ""
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-04",
    "absent": false,
@@ -41,6 +43,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-05",
    "absent": false,
@@ -49,6 +52,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-06",
    "absent": false,
@@ -57,6 +61,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-09",
    "absent": false,
@@ -65,6 +70,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-10",
    "absent": false,
@@ -73,6 +79,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-11",
    "absent": false,
@@ -81,6 +88,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-12",
    "absent": false,
@@ -89,6 +97,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-13",
    "absent": false,
@@ -97,6 +106,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-16",
    "absent": false,
@@ -105,6 +115,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-17",
    "absent": false,
@@ -113,6 +124,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-18",
    "absent": false,
@@ -121,6 +133,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-19",
    "absent": false,
@@ -129,6 +142,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-20",
    "absent": false,
@@ -137,6 +151,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-23",
    "absent": false,
@@ -145,6 +160,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-24",
    "absent": false,
@@ -153,6 +169,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-25",
    "absent": false,
@@ -161,6 +178,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Ayaan",
    "name": "Ayaan R.",
    "date": "2026-11-30",
    "absent": false,
@@ -169,6 +187,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-02",
    "absent": false,
@@ -177,6 +196,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-03",
    "absent": false,
@@ -185,6 +205,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-04",
    "absent": false,
@@ -193,6 +214,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-05",
    "absent": false,
@@ -201,6 +223,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-06",
    "absent": false,
@@ -209,6 +232,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-09",
    "absent": false,
@@ -217,6 +241,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-10",
    "absent": false,
@@ -225,6 +250,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-11",
    "absent": false,
@@ -233,6 +259,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-12",
    "absent": false,
@@ -241,6 +268,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-13",
    "absent": false,
@@ -249,6 +277,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-16",
    "absent": false,
@@ -257,6 +286,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-17",
    "absent": false,
@@ -265,6 +295,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-18",
    "absent": false,
@@ -273,6 +304,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-19",
    "absent": false,
@@ -281,6 +313,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-20",
    "absent": false,
@@ -289,6 +322,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-23",
    "absent": false,
@@ -297,6 +331,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-24",
    "absent": false,
@@ -305,6 +340,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-25",
    "absent": false,
@@ -313,6 +349,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-26",
    "absent": false,
@@ -321,6 +358,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-27",
    "absent": false,
@@ -329,6 +367,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Sophie",
    "name": "Sophie T.",
    "date": "2026-11-30",
    "absent": false,
@@ -337,6 +376,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-02",
    "absent": false,
@@ -345,6 +385,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-03",
    "absent": false,
@@ -353,6 +394,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-04",
    "absent": false,
@@ -361,6 +403,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-05",
    "absent": false,
@@ -369,6 +412,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-06",
    "absent": false,
@@ -377,6 +421,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-10",
    "absent": false,
@@ -385,6 +430,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-11",
    "absent": false,
@@ -393,6 +439,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-12",
    "absent": false,
@@ -401,6 +448,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-13",
    "absent": false,
@@ -409,6 +457,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-16",
    "absent": false,
@@ -417,6 +466,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-18",
    "absent": false,
@@ -425,6 +475,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-20",
    "absent": false,
@@ -433,6 +484,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-23",
    "absent": false,
@@ -441,6 +493,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-24",
    "absent": true,
@@ -449,6 +502,7 @@
    "total_hours": ""
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-25",
    "absent": false,
@@ -457,6 +511,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-26",
    "absent": false,
@@ -465,6 +520,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-27",
    "absent": false,
@@ -473,6 +529,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Mateo",
    "name": "Mateo S.",
    "date": "2026-11-30",
    "absent": false,
@@ -481,6 +538,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-02",
    "absent": false,
@@ -489,6 +547,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-03",
    "absent": false,
@@ -497,6 +556,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-04",
    "absent": false,
@@ -505,6 +565,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-05",
    "absent": false,
@@ -513,6 +574,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-06",
    "absent": false,
@@ -521,6 +583,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-10",
    "absent": false,
@@ -529,6 +592,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-11",
    "absent": false,
@@ -537,6 +601,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-12",
    "absent": false,
@@ -545,6 +610,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-13",
    "absent": false,
@@ -553,6 +619,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-16",
    "absent": false,
@@ -561,6 +628,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-17",
    "absent": false,
@@ -569,6 +637,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-18",
    "absent": false,
@@ -577,6 +646,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-19",
    "absent": false,
@@ -585,6 +655,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-20",
    "absent": false,
@@ -593,6 +664,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-23",
    "absent": false,
@@ -601,6 +673,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-24",
    "absent": false,
@@ -609,6 +682,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-25",
    "absent": false,
@@ -617,6 +691,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-26",
    "absent": false,
@@ -625,6 +700,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-27",
    "absent": false,
@@ -633,6 +709,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Harper",
    "name": "Harper Y.",
    "date": "2026-11-30",
    "absent": false,
@@ -641,6 +718,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-02",
    "absent": false,
@@ -649,6 +727,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-03",
    "absent": false,
@@ -657,6 +736,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-04",
    "absent": false,
@@ -665,6 +745,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-05",
    "absent": false,
@@ -673,6 +754,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-06",
    "absent": false,
@@ -681,6 +763,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-09",
    "absent": false,
@@ -689,6 +772,7 @@
    "total_hours": "9.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-10",
    "absent": false,
@@ -697,6 +781,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-13",
    "absent": false,
@@ -705,6 +790,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-16",
    "absent": false,
@@ -713,6 +799,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-17",
    "absent": false,
@@ -721,6 +808,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-18",
    "absent": false,
@@ -729,6 +817,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-19",
    "absent": true,
@@ -737,6 +826,7 @@
    "total_hours": ""
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-20",
    "absent": false,
@@ -745,6 +835,7 @@
    "total_hours": "9"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-23",
    "absent": false,
@@ -753,6 +844,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-24",
    "absent": false,
@@ -761,6 +853,7 @@
    "total_hours": "8"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-25",
    "absent": false,
@@ -769,6 +862,7 @@
    "total_hours": "8.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-26",
    "absent": false,
@@ -777,6 +871,7 @@
    "total_hours": "7.5"
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-27",
    "absent": true,
@@ -785,6 +880,7 @@
    "total_hours": ""
   },
   {
+   "child": "Noah",
    "name": "Noah B.",
    "date": "2026-11-30",
    "absent": false,

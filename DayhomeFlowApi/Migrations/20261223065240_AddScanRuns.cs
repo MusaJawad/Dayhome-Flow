@@ -23,8 +23,6 @@ namespace DayhomeFlowApi.Migrations
                     Model = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false),
                     Status = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
                     DurationMs = table.Column<int>(type: "integer", nullable: false),
-                    InputTokens = table.Column<int>(type: "integer", nullable: false),
-                    OutputTokens = table.Column<int>(type: "integer", nullable: false),
                     EntryCount = table.Column<int>(type: "integer", nullable: false),
                     FlaggedCount = table.Column<int>(type: "integer", nullable: false),
                     SavedCount = table.Column<int>(type: "integer", nullable: false),

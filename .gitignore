@@ -28,4 +28,10 @@ Thumbs.db
 *.pem
 
 # Real attendance sheets must never be committed
-eval/scan/real/
+ml/scan/real/
+
+# Training data and checkpoints
+ml/**/__pycache__/
+ml/**/*.pt
+ml/**/data/
+!ml/scan/cell-reader-1.pt

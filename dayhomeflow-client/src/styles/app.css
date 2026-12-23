@@ -187,6 +187,20 @@
 .scan-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
 .scan-file:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
 
+.scan-when { display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; width: 100%; padding: 1.1rem; background: var(--canola-soft); }
+.scan-when .field { width: min(100%, 18rem); }
+
+.sheet-tools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.sheet-frame { overflow-x: auto; }
+.sheet { min-width: 58rem; padding: 1.5rem; border: 1px solid var(--line); background: #fff; color: #000; }
+.sheet h2 { margin-bottom: 0.75rem; font-size: 1.25rem; }
+.sheet table { width: 100%; border: 2px solid #000; border-collapse: collapse; table-layout: fixed; }
+.sheet th, .sheet td { border: 2px solid #000; }
+.sheet thead th { height: 2.6rem; font-size: 0.8rem; line-height: 1.2; }
+.sheet thead th:first-child { width: 17%; }
+.sheet tbody th { height: 4.4rem; padding: 0 0.6rem; font-size: 1rem; text-align: left; }
+.sheet p { margin-top: 0.75rem; font-size: 0.85rem; }
+
 .scan-review { display: flex; align-items: flex-start; gap: 2rem; }
 .scan-photo { position: sticky; top: 1.5rem; flex: 1 1 0; min-width: 0; }
 .scan-photo-frame { max-height: calc(100dvh - 8rem); overflow: auto; border: 1px solid var(--navy); }
@@ -242,4 +256,13 @@
 }
 @media (max-width: 24rem) {
   .roster-actions { flex-wrap: wrap; }
+}
+
+@media print {
+  @page { size: letter landscape; margin: 0.4in; }
+  .side, .skip-link, .no-print { display: none; }
+  .shell, .page { display: block; padding: 0; margin: 0; }
+  .sheet-frame { overflow: visible; }
+  .sheet { min-width: 0; padding: 0; border: 0; }
+  .sheet tr { break-inside: avoid; }
 }

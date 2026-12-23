@@ -15,7 +15,7 @@ function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li><strong>About educators:</strong> your name, dayhome name, email, phone number if you add it, and a scrambled (hashed) version of your password.</li>
-        <li><strong>About children:</strong> first and last name, days in care, drop-off and pick-up times, absences, any notes the educator writes, and photos of paper sheets while they are being read.</li>
+        <li><strong>About children:</strong> first and last name, days in care, drop-off and pick-up times, absences, and any notes the educator writes.</li>
         <li><strong>About parents and guardians:</strong> name, phone number and email, if the educator adds them.</li>
         <li><strong>About visits:</strong> your internet (IP) address, used to limit repeated login attempts. Our hosting companies may also log it.</li>
       </ul>
@@ -52,21 +52,17 @@ function PrivacyPage() {
       <ul>
         <li><strong>Render</strong> runs the application and stores the database.</li>
         <li><strong>Vercel</strong> delivers the website.</li>
-        <li>
-          <strong>Anthropic</strong> reads photos of paper attendance sheets, only if you choose to
-          scan one. The photo shows whatever is on the sheet, such as children's names and times.
-        </li>
         <li><strong>Resend</strong> sends password reset emails, using your email address only.</li>
       </ul>
       <p>For more about how these providers handle information, write to {operatorName} at {email}.</p>
 
       <h2>Photos of paper sheets</h2>
       <p>
-        Scanning is optional. We remove hidden details such as location from the photo, send it to be
-        read, and don't keep it. Under Anthropic's terms for business customers, it isn't used to
-        train AI models and is normally deleted within 30 days, or kept longer if the law or their
-        safety rules require it. We keep a count of scans and corrections, but nothing written on the
-        sheet, until you review and save it.
+        Scanning is optional. Your own phone, tablet or computer reads the photo, inside your browser.
+        The photo is never uploaded, to us or to anyone else, and it's forgotten when you leave the
+        page. The names and times it found are sent to DayhomeFlow so they can be checked against
+        your records, and are kept only if you review and save them. We count scans and corrections
+        to see how well reading works. That count holds nothing written on the sheet.
       </p>
 
       <h2>On your device</h2>

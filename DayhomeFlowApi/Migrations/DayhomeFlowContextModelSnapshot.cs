@@ -245,16 +245,10 @@ namespace DayhomeFlowApi.Migrations
                     b.Property<int>("FlaggedCount")
                         .HasColumnType("integer");
 
-                    b.Property<int>("InputTokens")
-                        .HasColumnType("integer");
-
                     b.Property<string>("Model")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("character varying(60)");
-
-                    b.Property<int>("OutputTokens")
-                        .HasColumnType("integer");
 
                     b.Property<int>("SavedCount")
                         .HasColumnType("integer");
