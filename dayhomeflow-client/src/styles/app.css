@@ -157,6 +157,7 @@
   .page-head h1 { font-size: 2.1rem; }
   .roster-row { flex-wrap: wrap; gap: 0.5rem 1rem; padding-block: 0.9rem; }
   .roster-who { flex-basis: 60%; }
+  .state-done .roster-who { flex-basis: 40%; }
   .roster-actions { flex-basis: 100%; }
   .roster-actions .button { order: -1; }
   .state-done .roster-actions, .state-absent .roster-actions { flex-basis: auto; }
