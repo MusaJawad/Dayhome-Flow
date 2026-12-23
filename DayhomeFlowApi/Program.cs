@@ -1,3 +1,4 @@
+using DayhomeFlowApi.Scanning;
 using DayhomeFlowApi.Security;
 using DayhomeFlowApi.Services;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -119,6 +120,7 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddSingleton<LoginAttemptLimiter>();
 builder.Services.AddHttpClient<PasswordResetEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddHttpClient<SheetReader>(client => client.Timeout = TimeSpan.FromSeconds(120));
 
 var app = builder.Build();
 

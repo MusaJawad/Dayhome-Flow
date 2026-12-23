@@ -1,0 +1,182 @@
+"""Makes practice attendance sheets with known answers.
+
+Every name is made up. Never put a real sheet in this folder: the repository is public.
+
+    python make_sheets.py path/to/handwriting-fonts
+"""
+import calendar
+import json
+import random
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+FONTS = sorted(Path(sys.argv[1]).glob("*.ttf"))
+OUT = Path(__file__).parent / "sheets"
+KIDS = [("Ayaan", "Rahim"), ("Sophie", "Tran"), ("Mateo", "Silva"), ("Harper", "Young"), ("Noah", "Bird")]
+YEAR, MONTH = 2026, 11
+INK = [(28, 38, 92), (30, 30, 34), (20, 60, 120)]
+
+
+def clock(minutes, rng):
+    """A time the way people write it, with the 24-hour value it stands for."""
+    hour, minute = divmod(minutes, 60)
+    twelve = hour % 12 or 12
+    text = rng.choice([f"{twelve}:{minute:02}", f"{twelve}:{minute:02}", f"{twelve}:{minute:02}{'am' if hour < 12 else 'pm'}"])
+    return text, f"{hour:02}:{minute:02}"
+
+
+class Sheet:
+    def __init__(self, seed, size=(1650, 1275)):
+        self.rng = random.Random(seed)
+        self.image = Image.new("RGB", size, (252, 251, 247))
+        self.pen = ImageDraw.Draw(self.image)
+        self.font = str(FONTS[seed % len(FONTS)])
+        self.ink = INK[seed % len(INK)]
+        self.print_font = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        self.truth = []
+
+    def printed(self, x, y, text, size=24):
+        self.pen.text((x, y), text, font=ImageFont.truetype(self.print_font, size), fill=(40, 40, 40))
+
+    def written(self, x, y, text, size=46):
+        """Handwriting: each word drifts and tilts a little."""
+        font = ImageFont.truetype(self.font, size + self.rng.randint(-3, 4))
+        box = font.getbbox(text)
+        layer = Image.new("RGBA", (box[2] + 30, box[3] + 30), (0, 0, 0, 0))
+        ImageDraw.Draw(layer).text((12, 8), text, font=font, fill=self.ink + (235,))
+        layer = layer.rotate(self.rng.uniform(-3, 3), expand=True, resample=Image.BICUBIC)
+        self.image.paste(layer, (x + self.rng.randint(-5, 6), y + self.rng.randint(-5, 5)), layer)
+
+    def grid(self, xs, ys):
+        for x in xs:
+            self.pen.line((x, ys[0], x, ys[-1]), fill=(90, 90, 90), width=2)
+        for y in ys:
+            self.pen.line((xs[0], y, xs[-1], y), fill=(90, 90, 90), width=2)
+
+    def day(self, name, day, drop_off="", pick_up="", absent=False, hours=""):
+        self.truth.append({"name": name, "date": f"{YEAR}-{MONTH:02}-{day:02}", "absent": absent,
+                           "drop_off": drop_off, "pick_up": pick_up, "total_hours": hours})
+
+    def save(self, name, tilt=0.0, shadow=False, blur=0.0):
+        photo = np.asarray(self.image)[:, :, ::-1].astype(np.float32)
+        height, width = photo.shape[:2]
+        edge = 60
+        photo = cv2.copyMakeBorder(photo, edge, edge, edge, edge, cv2.BORDER_CONSTANT, value=(72, 96, 122))
+        h, w = photo.shape[:2]
+        corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+        bend = np.float32([[self.rng.uniform(-1, 1) * tilt * 9, self.rng.uniform(-1, 1) * tilt * 9] for _ in range(4)])
+        photo = cv2.warpPerspective(photo, cv2.getPerspectiveTransform(corners, corners + bend), (w, h), borderValue=(72, 96, 122))
+        turn = cv2.getRotationMatrix2D((w / 2, h / 2), tilt, 1)
+        photo = cv2.warpAffine(photo, turn, (w, h), borderValue=(72, 96, 122))
+        if shadow:
+            photo *= np.clip(np.linspace(1.05, 0.55, w)[None, :, None] + np.linspace(0.08, -0.1, h)[:, None, None], 0, 1.05)
+        if blur:
+            photo = cv2.GaussianBlur(photo, (0, 0), blur)
+        photo += np.random.default_rng(7).normal(0, 4, photo.shape)
+        OUT.mkdir(exist_ok=True)
+        cv2.imwrite(str(OUT / f"{name}.jpg"), np.clip(photo, 0, 255).astype(np.uint8), [cv2.IMWRITE_JPEG_QUALITY, 78])
+        data = {"year": YEAR, "month": MONTH, "children": KIDS, "entries": self.truth}
+        (OUT / f"{name}.json").write_text(json.dumps(data, indent=1))
+        print(name, len(self.truth), "entries")
+
+
+def weekly(name, seed, first_day, spell=lambda first, last: f"{first} {last}", **photo):
+    """Children down the side, Monday to Friday across, In and Out in each day."""
+    s = Sheet(seed)
+    s.printed(60, 40, "DAYHOME SIGN-IN SHEET", 38)
+    s.printed(60, 100, "Week of:")
+    s.written(190, 78, f"Nov {first_day}")
+    xs = [60, 330] + [330 + 126 * i for i in range(1, 11)]
+    ys = [170, 220, 265] + [265 + 170 * i for i in range(1, 6)]
+    s.grid(xs, ys)
+    for d in range(5):
+        s.printed(345 + d * 252, 182, f"{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][d]} {first_day + d}")
+        s.printed(360 + d * 252, 230, "In", 20)
+        s.printed(486 + d * 252, 230, "Out", 20)
+    for i, (first, last) in enumerate(KIDS):
+        y = 265 + i * 170 + 50
+        who = spell(first, last)
+        s.written(75, y, who, 44)
+        for d in range(5):
+            x = 338 + d * 252
+            roll = s.rng.random()
+            if roll < 0.09:
+                s.written(x + 70, y, "absent", 40)
+                s.day(who, first_day + d, absent=True)
+            elif roll < 0.16:
+                continue  # Not in care that day: left blank.
+            else:
+                arrive, arrive_24 = clock(s.rng.choice(range(7 * 60, 9 * 60, 5)), s.rng)
+                leave, leave_24 = clock(s.rng.choice(range(15 * 60 + 30, 17 * 60 + 45, 5)), s.rng)
+                s.written(x, y, arrive, 38)
+                s.written(x + 126, y, leave, 38)
+                s.day(who, first_day + d, arrive_24, leave_24)
+    s.save(name, **photo)
+
+
+def daily(name, seed, day, **photo):
+    """One day, one line per child."""
+    s = Sheet(seed, (1150, 1100))
+    s.printed(60, 40, "DAILY ATTENDANCE", 38)
+    s.printed(60, 115, "Date:")
+    s.written(150, 92, f"November {day}, 2026")
+    xs, ys = [60, 480, 780, 1080], [190, 245] + [245 + 130 * i for i in range(1, 6)]
+    s.grid(xs, ys)
+    for x, text in zip(xs, ["Child", "Time in", "Time out"]):
+        s.printed(x + 15, 203, text)
+    for i, (first, last) in enumerate(KIDS):
+        y = 245 + i * 130 + 32
+        s.written(75, y, first, 52)
+        if i == 2:
+            s.written(500, y, "away sick", 48)
+            s.day(first, day, absent=True)
+            continue
+        arrive, arrive_24 = clock(s.rng.choice(range(7 * 60, 9 * 60, 5)), s.rng)
+        leave, leave_24 = clock(s.rng.choice(range(15 * 60 + 30, 17 * 60 + 45, 5)), s.rng)
+        s.written(500, y, arrive, 52)
+        s.written(800, y, leave, 52)
+        s.day(first, day, arrive_24, leave_24)
+    s.save(name, **photo)
+
+
+def monthly(name, seed, **photo):
+    """A whole month of hours only, with x and a marks, like many agency forms."""
+    s = Sheet(seed, (2350, 900))
+    s.printed(60, 40, "MONTHLY HOURS", 38)
+    s.printed(60, 105, "Month:")
+    s.written(170, 82, "November 2026")
+    days = calendar.monthrange(YEAR, MONTH)[1]
+    xs = [60, 330] + [330 + 65 * i for i in range(1, days + 1)]
+    ys = [170, 215] + [215 + 115 * i for i in range(1, 6)]
+    s.grid(xs, ys)
+    for d in range(1, days + 1):
+        s.printed(330 + 65 * (d - 1) + 16, 180, str(d), 21)
+    for i, (first, last) in enumerate(KIDS):
+        y = 215 + i * 115 + 32
+        s.written(75, y, f"{first} {last[0]}.", 44)
+        for d in range(1, days + 1):
+            x = 330 + 65 * (d - 1) + 2
+            if calendar.weekday(YEAR, MONTH, d) > 4 or s.rng.random() < 0.05:
+                s.written(x + 8, y, "x", 38)
+            elif s.rng.random() < 0.06:
+                s.written(x + 8, y, "a", 38)
+                s.day(f"{first} {last[0]}.", d, absent=True)
+            else:
+                hours = s.rng.choice(["8", "8.5", "9", "7.5", "9.5"])
+                s.written(x, y, hours, 32)
+                s.day(f"{first} {last[0]}.", d, hours=hours)
+    s.save(name, **photo)
+
+
+weekly("week-clean", 0, 2)
+weekly("week-tilted", 1, 9, tilt=4)
+weekly("week-shadow", 2, 16, tilt=-2, shadow=True)
+weekly("week-blurry", 3, 23, tilt=2, blur=1.6)
+weekly("week-misspelled", 4, 2, spell=lambda f, l: {"Ayaan": "Ayan R", "Sophie": "Sofie", "Mateo": "Matteo Silva"}.get(f, f), tilt=1)
+daily("day-clean", 5, 12)
+daily("day-shadow", 6, 18, tilt=-5, shadow=True)
+monthly("month-hours", 7, tilt=1)
