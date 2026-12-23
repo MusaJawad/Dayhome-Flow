@@ -1,13 +1,61 @@
 import { useState } from "react";
 import type { SyntheticEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import api, { errorText } from "../api/api";
+import Dialog from "../components/Dialog";
+import PasswordField from "../components/PasswordField";
 import { useToast } from "../components/toastContext";
+import { endSession } from "../lib/session";
 import { useLoad } from "../lib/useLoad";
 import type { ProviderProfile } from "../types";
 
 const loadProfile = async () => (await api.get<ProviderProfile>("/ProviderProfile/me")).data;
 
+function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [error, setError] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const remove = async (event: SyntheticEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const password = String(new FormData(event.currentTarget).get("password") ?? "");
+
+    setError("");
+    setIsDeleting(true);
+    try {
+      await api.post("/Account/delete", { password });
+      endSession();
+      navigate("/", { replace: true });
+      toast("Your account and records were deleted");
+    } catch (err) {
+      setError(errorText(err, "Couldn't delete your account. Try again."));
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <Dialog title="Delete your account?" onClose={onClose}>
+      <form className="form" onSubmit={remove}>
+        <p>
+          This removes your account, every child on your list and all attendance. It can't be undone.
+          Download any invoices you need to keep first.
+        </p>
+        <PasswordField label="Your password" />
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="form-actions">
+          <button type="submit" className="button button-danger" disabled={isDeleting}>
+            {isDeleting ? "Deleting" : "Delete everything"}
+          </button>
+          <button type="button" className="button-quiet" onClick={onClose}>Keep my account</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
 function SettingsPage() {
+  const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
   const { data, error: loadError, reload } = useLoad(loadProfile);
   const [error, setError] = useState("");
@@ -71,6 +119,19 @@ function SettingsPage() {
           </div>
         </form>
       )}
+
+      <section className="settings-end">
+        <h2>Delete your account</h2>
+        <p>
+          Permanently remove your account and all of its records. Our <Link to="/privacy">privacy
+          policy</Link> explains what we keep and why.
+        </p>
+        <button type="button" className="button-quiet is-danger" onClick={() => setIsDeleting(true)}>
+          Delete account
+        </button>
+      </section>
+
+      {isDeleting && <DeleteAccountDialog onClose={() => setIsDeleting(false)} />}
     </>
   );
 }

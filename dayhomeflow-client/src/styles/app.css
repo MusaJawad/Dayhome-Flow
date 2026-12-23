@@ -167,3 +167,8 @@
   .person-name, .person-contact { flex-basis: 100%; }
   .person-actions { margin-left: -0.75rem; }
 }
+
+.settings-end { max-width: 32rem; margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.settings-end h2 { font-size: 1.35rem; }
+.settings-end p { margin-top: 0.4rem; color: var(--ink-soft); }
+.settings-end .button-quiet { margin: 0.5rem 0 0 -0.75rem; }

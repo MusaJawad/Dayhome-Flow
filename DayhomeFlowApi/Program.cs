@@ -1,4 +1,5 @@
 using DayhomeFlowApi.Security;
+using DayhomeFlowApi.Services;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.OpenApi;
 using System.Text;
@@ -72,6 +73,7 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtAudience,
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey!))
     };
+    options.Events = new JwtBearerEvents { OnTokenValidated = SessionValidator.ValidateAsync };
 });
 
 builder.Services.AddAuthorization();
@@ -116,6 +118,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSingleton<LoginAttemptLimiter>();
+builder.Services.AddHttpClient<PasswordResetEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
 var app = builder.Build();
 

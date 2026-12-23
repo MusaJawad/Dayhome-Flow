@@ -26,7 +26,7 @@ const questions = [
   },
   {
     q: "Who can see the children's information?",
-    a: "When you log in, you only see the children you've added, and other educators can't open your records. Your password is stored scrambled, not as text."
+    a: "When you log in, you only see the children you've added, and other educators can't open your records. Your password is stored scrambled, not as text. The privacy policy at the bottom of this page explains what is stored and where."
   }
 ];
 
@@ -162,6 +162,8 @@ function LandingPage() {
       <footer className="footer">
         <Logo />
         <p>Made in Calgary for the people who run dayhomes.</p>
+        <Link to="/privacy">Privacy</Link>
+        <Link to="/terms">Terms</Link>
         {!isLoggedIn && <Link to="/login">Log in</Link>}
       </footer>
     </div>
