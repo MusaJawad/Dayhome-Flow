@@ -13,13 +13,34 @@ import numpy as np
 import torch
 from torch import nn
 
-from alphabet import BLANK, HEIGHT, WIDTH, decode_greedy
+from alphabet import BLANK, HEIGHT, WIDTH, decode_greedy, encode
 from data import DATA
 from model import SIZES
 from synth import Writers, from_font, from_letters, make_cell, make_many, name_text, time_text
 
-LAST, BEST = DATA / "last.pt", DATA / "best.pt"
 LONGEST = 28
+
+
+def file_for(kind, size):
+    """Each size keeps its own progress ("last") and best version ("best")."""
+    return DATA / f"{kind}-{size}.pt"
+
+
+def adopt_old_files():
+    """The first version of this kit had one file for every size. Its saved progress still counts."""
+    for kind in ("last", "best"):
+        old = DATA / f"{kind}.pt"
+        if old.exists():
+            new = file_for(kind, open_saved(old)["size"])
+            if not new.exists() or old.stat().st_mtime > new.stat().st_mtime:
+                os.replace(old, new)
+
+
+def best_model():
+    """The trained model with the best marks, whatever its size."""
+    adopt_old_files()
+    found = [path for size in SIZES if (path := file_for("best", size)).exists()]
+    return max(found, key=lambda path: sum(open_saved(path)["marks"].values()), default=None)
 
 
 def worker(seed, out, stop):
@@ -81,8 +102,11 @@ class PracticePool:
             self.check()
             time.sleep(0.5)
 
-    def batches(self, size, rng):
-        """Endless batches. Cells of similar width go together, so little time is spent on empty space."""
+    def batches(self, size, rng, grid):
+        """Endless batches. Cells of similar width go together, so little time is spent on empty space.
+
+        Widths are rounded up to a multiple of grid. Graphics cards prepare once for every new width, so they get few.
+        """
         while True:
             pick = rng.integers(0, min(self.made, self.size), size * 24)
             with self.lock:
@@ -91,7 +115,7 @@ class PracticePool:
             for start in rng.permutation(np.arange(0, len(pick), size)):
                 rows = order[start:start + size]
                 self.used += size
-                width = min(WIDTH, (int(widths[rows[-1]]) + int(rng.integers(4, 40)) + 7) // 8 * 8)
+                width = min(WIDTH, (int(widths[rows[-1]]) + int(rng.integers(4, 40)) + grid - 1) // grid * grid)
                 yield torch.from_numpy(images[rows][:, None, :, :width]), torch.from_numpy(targets[rows]), torch.from_numpy(lengths[rows])
 
     def close(self):
@@ -134,6 +158,22 @@ def grade(model, questions, device="cpu"):
     return out
 
 
+def from_a_list(model, names, device="cpu", children=12, seed=3):
+    """How often the right name is picked from a list of children, the way the app does it."""
+    images, texts = names
+    rng, right = np.random.default_rng(seed), 0
+    model.eval()
+    with torch.inference_mode():
+        for i, text in enumerate(texts):
+            others = [t for t in rng.choice(texts, children * 2) if t != text][:children - 1]
+            options = [encode(t.strip()) for t in (text, *others)]
+            out = model(torch.from_numpy(images[i:i + 1]).to(device)[:, None].float() / 255).cpu().expand(len(options), -1, -1).transpose(0, 1)
+            lengths = torch.tensor([len(o) for o in options])
+            loss = nn.functional.ctc_loss(out, torch.tensor(sum(options, [])), torch.full((len(options),), len(out)), lengths, reduction="none")
+            right += int(loss.argmin()) == 0
+    return right / len(texts)
+
+
 def rate_at(step, steps, top):
     """Warms up for a moment, then eases down to almost nothing."""
     warm = min(1000, steps // 20)
@@ -159,18 +199,22 @@ def clock(seconds):
 
 def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_size=120_000, check_every=1000, rate=1e-3):
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    saved = open_saved(LAST) if LAST.exists() and not fresh else None
+    if os.environ.get("SCAN_MIOPEN") == "0":
+        torch.backends.cudnn.enabled = False  # run.py found that AMD's fast building blocks don't work here.
+    adopt_old_files()
+    size = size or ("large" if device == "cuda" else "small")
+    last, best_file = file_for("last", size), file_for("best", size)
+    saved = open_saved(last) if last.exists() and not fresh else None
     if saved and saved["step"] >= saved["steps"] and (steps is None or steps <= saved["step"]):
         print(f"Training already finished. Use --steps {saved['steps'] * 2} to train longer, or --fresh to start over.")
         return
-    size = saved["size"] if saved else size or ("large" if device == "cuda" else "small")
     steps = steps or (saved["steps"] if saved else 60_000 if device == "cuda" else 12_000)
     batch = batch or (saved["batch"] if saved else 256 if device == "cuda" else 96)
     workers = workers or max(1, min(12, (os.cpu_count() or 2) - 1))
 
     model = SIZES[size]().to(device, memory_format=torch.channels_last)
     print(f"Training the {size} model ({sum(p.numel() for p in model.parameters()):,} parameters) on "
-          f"{torch.cuda.get_device_name() if device == 'cuda' else 'the processor, because no NVIDIA graphics card was found'}")
+          f"{torch.cuda.get_device_name() if device == 'cuda' else 'the processor, because no graphics card was set up'}")
     average = copy.deepcopy(model).eval()  # A running average of the model reads better than any one moment of it.
     optimizer = torch.optim.AdamW(model.parameters(), lr=rate, weight_decay=0.02)
     half = device == "cuda"
@@ -186,7 +230,7 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
         print(f"Carrying on from step {step:,}")
 
     def keep():
-        save(LAST, size=size, steps=steps, batch=batch, step=step, best=best, spent=spent + time.time() - started, model=average.state_dict(),
+        save(last, size=size, steps=steps, batch=batch, step=step, best=best, spent=spent + time.time() - started, model=average.state_dict(),
              now=model.state_dict(), optimizer=optimizer.state_dict(), scaler=scaler.state_dict())
 
     print("Writing the first practice cells", flush=True)
@@ -197,7 +241,7 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
     try:
         pool.wait_for(min(20_000, pool_size, steps * batch))
         started = time.time()
-        batches = pool.batches(batch, np.random.default_rng(step))
+        batches = pool.batches(batch, np.random.default_rng(step), 32 if device == "cuda" else 8)
         model.train()
         while step < steps:
             x, t, l = next(batches)
@@ -233,7 +277,7 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
                 note = ""
                 if overall > best:
                     best, note = overall, "  (best so far, saved)"
-                    save(BEST, size=size, model={k: v.cpu() for k, v in average.state_dict().items()}, step=step, marks=marks)
+                    save(best_file, size=size, model={k: v.cpu() for k, v in average.state_dict().items()}, step=step, marks=marks)
                 print("  read perfectly, new people: " + ", ".join(f"{k} {v:.1%}" for k, v in marks.items()) + note, flush=True)
                 keep()
     except KeyboardInterrupt:
