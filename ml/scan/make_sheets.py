@@ -2,11 +2,11 @@
 
 Every name is made up. Never put a real sheet in this folder: the repository is public.
 
-    python make_sheets.py --fonts DIR                      the eight sheets kept in this repository
-    python make_sheets.py --fonts DIR --emnist DIR --many 60 --seed 1 --out DIR   a larger random set
+    python make_sheets.py                                  the eight sheets kept in this repository
+    python make_sheets.py --many 60 --seed 1 --out DIR     a larger random set
 
-Use fonts the model never trained on. With --emnist, half of the random sheets are written with
-characters by real people, from the EMNIST test split, which the model hasn't seen either.
+Get the practice material first (python run.py prepare). It uses fonts the model never trained on, and
+half of the random sheets are written with letters by real people it has never seen either.
 """
 import argparse
 import calendar
@@ -18,7 +18,10 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-FONTS = []
+from data import DATA
+from synth import Writers, change_pen, from_letters, trim
+
+FONTS, WRITERS = [], []
 OUT = Path(__file__).parent / "sheets"
 KIDS = [("Ayaan", "Rahim"), ("Sophie", "Tran"), ("Mateo", "Silva"), ("Harper", "Young"), ("Noah", "Bird")]
 MORE_KIDS = [("Zoe", "Martin"), ("Omar", "Haddad"), ("Lucas", "Wong"), ("Maya", "Singh"), ("Ella", "Novak"), ("Leo", "Garcia"),
@@ -43,7 +46,7 @@ class Sheet:
         self.pen = ImageDraw.Draw(self.image)
         self.font = str(FONTS[seed % len(FONTS)])
         self.ink = INK[seed % len(INK)]
-        self.print_font = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+        self.print_font = str(DATA / "fonts" / "print" / "Lato-Regular.ttf")
         self.truth = []
 
     def printed(self, x, y, text, size=24):
@@ -63,9 +66,8 @@ class Sheet:
         self.image.paste(layer, (x + self.rng.randint(-5, 6), y + self.rng.randint(-5, 5)), layer)
 
     def real_characters(self, text, size):
-        import synth  # Only needed here, because it loads all of EMNIST.
-
-        line = synth.from_glyphs(text, np.random.default_rng(self.rng.randrange(1 << 30)))
+        rng = np.random.default_rng(self.rng.randrange(1 << 30))
+        line = change_pen(trim(from_letters(text, WRITERS[0], rng)), rng)
         ys, xs = np.nonzero(line > 60)
         line = line[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         tall = max(8, round(size * 0.72 * (1.25 if any(c in "gjpqy" for c in text) else 1)))
@@ -226,20 +228,15 @@ def many(count, seed, real):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--fonts", required=True)
-    p.add_argument("--emnist")
     p.add_argument("--many", type=int)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out")
     a = p.parse_args()
-    FONTS.extend(sorted(Path(a.fonts).glob("*.ttf")))
+    WRITERS.append(Writers("test"))
+    FONTS.extend(WRITERS[0].fonts)
     if a.out:
         OUT = Path(a.out)
-    if a.emnist:
-        import synth
-
-        synth.load(a.emnist, a.fonts, "test")
     if a.many:
-        many(a.many, a.seed, bool(a.emnist))
+        many(a.many, a.seed, True)
     else:
         standard()

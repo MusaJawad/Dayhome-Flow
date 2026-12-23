@@ -1,107 +1,238 @@
-"""Trains CellReader on the cells made by synth.py.
-
-    python train.py --data DIR --out cell-reader.pt --epochs 6
-"""
-import argparse
-import glob
+"""Trains the reader. Start it with run.py, which gets the practice material first."""
+import copy
+import os
+import queue
+import signal
+import threading
 import time
+from multiprocessing import get_context, parent_process
 
+import cv2
 import numpy as np
 import torch
 from torch import nn
 
-from alphabet import BLANK, CHARS, WIDTH, decode_greedy
-from model import CellReader
+from alphabet import BLANK, HEIGHT, WIDTH, decode_greedy
+from data import DATA
+from model import SIZES
+from synth import Writers, from_font, from_letters, make_cell, make_many, name_text, time_text
+
+LAST, BEST = DATA / "last.pt", DATA / "best.pt"
+LONGEST = 28
 
 
-def load(data, split):
-    xs, ts, ls = [], [], []
-    for path in sorted(glob.glob(f"{data}/{split}-*-x.npy")):
-        labels = np.load(path.replace("-x.npy", "-y.npz"))
-        xs.append(np.load(path, mmap_mode="r"))
-        ts.append(labels["targets"])
-        ls.append(labels["lengths"])
-    return xs, ts, ls
+def worker(seed, out, stop):
+    """Makes fresh practice cells until told to stop."""
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C is for the trainer, which then stops the workers.
+    cv2.setNumThreads(1)
+    rng, writers = np.random.default_rng(seed), Writers("train")
+    running = lambda: not stop.is_set() and parent_process().is_alive()
+    while running():
+        made = make_many(rng, writers, 256)
+        while running():
+            try:
+                out.put(made, timeout=1)
+                break
+            except queue.Full:
+                pass
+    out.cancel_join_thread()
 
 
-def batches(xs, ts, ls, size, rng):
-    """Random batches of cells with similar widths, so little time goes on empty space."""
-    for f in rng.permutation(len(xs)):
-        order = rng.permutation(len(xs[f]))
-        for start in range(0, len(order), size * 40):
-            group = order[start:start + size * 40]
-            images = np.asarray(xs[f][np.sort(group)])
-            targets, lengths = ts[f][np.sort(group)], ls[f][np.sort(group)]
+class PracticePool:
+    """A big shuffled pile of cells. Workers keep swapping old ones for new ones while training draws from it."""
+
+    def __init__(self, size, workers, seed):
+        self.images = np.zeros((size, HEIGHT, WIDTH), np.uint8)
+        self.targets, self.lengths = np.zeros((size, LONGEST), np.int64), np.zeros(size, np.int64)
+        self.widths = np.zeros(size, np.int64)
+        self.size, self.made, self.used, self.lock = size, 0, 0, threading.Lock()
+        context = get_context("spawn")  # The same way on Windows, Mac and Linux.
+        self.queue, self.stop = context.Queue(workers * 2), context.Event()
+        self.workers = [context.Process(target=worker, args=((seed, i), self.queue, self.stop), daemon=True) for i in range(workers)]
+        for w in self.workers:
+            w.start()
+        threading.Thread(target=self._fill, daemon=True).start()
+
+    def _fill(self):
+        while not self.stop.is_set():
+            if self.made > self.size + self.used:  # Far enough ahead. Leave the processor to training.
+                time.sleep(0.1)
+                continue
+            try:
+                images, texts = self.queue.get(timeout=1)
+            except queue.Empty:
+                continue
+            at = (self.made + np.arange(len(texts))) % self.size
             widths = WIDTH - (images.max(1)[:, ::-1] > 40).argmax(1)
-            by_width = np.argsort(widths)
-            starts = np.arange(0, len(group) - size + 1, size)
-            for i in rng.permutation(starts):
-                pick = by_width[i:i + size]
-                # A random margin on the right, because the browser pads cells too.
-                width = min(WIDTH, (int(widths[pick].max()) + int(rng.integers(4, 40)) + 7) // 8 * 8)
-                yield (torch.from_numpy(images[pick][:, :, :width]), torch.from_numpy(targets[pick].astype(np.int64)),
-                       torch.from_numpy(lengths[pick].astype(np.int64)))
+            with self.lock:
+                self.images[at], self.widths[at] = images, widths
+                for i, t in zip(at, texts):
+                    self.lengths[i] = len(t)
+                    self.targets[i, :len(t)] = t
+            self.made += len(texts)
+
+    def check(self):
+        if not all(w.is_alive() for w in self.workers):
+            raise SystemExit("One of the practice makers stopped. The error is above. Your last saved step is safe.")
+
+    def wait_for(self, count):
+        while self.made < count:
+            self.check()
+            time.sleep(0.5)
+
+    def batches(self, size, rng):
+        """Endless batches. Cells of similar width go together, so little time is spent on empty space."""
+        while True:
+            pick = rng.integers(0, min(self.made, self.size), size * 24)
+            with self.lock:
+                images, widths, targets, lengths = self.images[pick], self.widths[pick], self.targets[pick], self.lengths[pick]
+            order = np.argsort(widths)
+            for start in rng.permutation(np.arange(0, len(pick), size)):
+                rows = order[start:start + size]
+                self.used += size
+                width = min(WIDTH, (int(widths[rows[-1]]) + int(rng.integers(4, 40)) + 7) // 8 * 8)
+                yield torch.from_numpy(images[rows][:, None, :, :width]), torch.from_numpy(targets[rows]), torch.from_numpy(lengths[rows])
+
+    def close(self):
+        self.stop.set()
+        for w in self.workers:
+            w.join(5)
 
 
-def score(model, xs, ts, ls, limit=6000):
-    """Share of cells read perfectly, letter for letter, with no help from the decoder."""
+def exam(split, count, seed=7):
+    """Fixed questions written by people the model never trains on, in three groups."""
+    rng, w = np.random.default_rng(seed), Writers(split)
+    usable = [i for i, t in enumerate(w.numbers.texts) if len(t) < 7]
+    def fill(make):
+        cells = []
+        while len(cells) < count:
+            if cell := make_cell(rng, w, make()):
+                cells.append(cell)
+        return np.stack([c[0] for c in cells]), [c[1] for c in cells]
+    def number():
+        i = int(rng.choice(usable))
+        return w.numbers[i], str(w.numbers.texts[i])
+    def written(text_of):
+        text = text_of(rng)
+        return (from_letters if rng.random() < 0.7 else from_font)(text, w, rng), text
+    return {"numbers": fill(number), "times": fill(lambda: written(time_text)), "names": fill(lambda: written(name_text))}
+
+
+def grade(model, questions, device="cpu"):
+    """Share of cells read perfectly, letter for letter, with no help from the rules the app adds later."""
     model.eval()
-    right = total = 0
-    with torch.no_grad():
-        for x, t, l in zip(xs, ts, ls):
-            x = np.asarray(x[:limit])
-            for i in range(0, len(x), 256):
-                best = model(torch.from_numpy(x[i:i + 256])[:, None].float() / 255).argmax(-1).numpy()
-                for row, target, n in zip(best, t[i:i + 256], l[i:i + 256]):
-                    right += decode_greedy(row) == "".join(CHARS[c - 1] for c in target[:n]).strip()
-                    total += 1
-    model.train()
-    return right / max(total, 1)
+    out = {}
+    with torch.inference_mode():
+        for kind, (images, texts) in questions.items():
+            right = 0
+            for i in range(0, len(images), 128):
+                x = torch.from_numpy(images[i:i + 128]).to(device)[:, None].float() / 255
+                for row, text in zip(model(x).argmax(-1).cpu().numpy(), texts[i:i + 128]):
+                    right += decode_greedy(row) == text.strip()
+            out[kind] = right / len(images)
+    return out
 
 
-def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--data", required=True)
-    p.add_argument("--out", required=True)
-    p.add_argument("--resume")
-    p.add_argument("--epochs", type=int, default=6)
-    p.add_argument("--batch", type=int, default=96)
-    p.add_argument("--rate", type=float, default=2.5e-3)
-    a = p.parse_args()
+def rate_at(step, steps, top):
+    """Warms up for a moment, then eases down to almost nothing."""
+    warm = min(1000, steps // 20)
+    if step < warm:
+        return top * (step + 1) / warm
+    return top * (0.01 + 0.99 * 0.5 * (1 + np.cos(np.pi * (step - warm) / max(1, steps - warm))))
 
-    torch.manual_seed(0)
+
+def save(path, **what):
+    torch.save(what, f"{path}.tmp")
+    os.replace(f"{path}.tmp", path)  # So a power cut can't leave half a file.
+
+
+def clock(seconds):
+    return f"{int(seconds // 3600)}h {int(seconds % 3600 // 60):02}m"
+
+
+def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_size=120_000, check_every=1000, rate=1e-3):
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    model = CellReader().to(device, memory_format=torch.channels_last)
-    if a.resume:
-        model.load_state_dict(torch.load(a.resume, map_location=device))
-    print(f"{sum(q.numel() for q in model.parameters()):,} parameters on {device}", flush=True)
+    saved = torch.load(LAST, map_location="cpu", weights_only=True) if LAST.exists() and not fresh else None
+    if saved and saved["step"] >= saved["steps"] and (steps is None or steps <= saved["step"]):
+        print(f"Training already finished. Use --steps {saved['steps'] * 2} to train longer, or --fresh to start over.")
+        return
+    size = saved["size"] if saved else size or ("large" if device == "cuda" else "small")
+    steps = steps or (saved["steps"] if saved else 60_000 if device == "cuda" else 12_000)
+    batch = batch or (saved["batch"] if saved else 256 if device == "cuda" else 96)
+    workers = workers or max(1, min(12, (os.cpu_count() or 2) - 1))
 
-    train, test = load(a.data, "train"), load(a.data, "test")
-    steps = a.epochs * sum(len(x) // a.batch for x in train[0])
-    optimizer = torch.optim.AdamW(model.parameters(), lr=a.rate, weight_decay=0.01)
-    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, a.rate, total_steps=steps, pct_start=0.15)
+    model = SIZES[size]().to(device, memory_format=torch.channels_last)
+    print(f"Training the {size} model ({sum(p.numel() for p in model.parameters()):,} parameters) on "
+          f"{torch.cuda.get_device_name() if device == 'cuda' else 'the processor, because no NVIDIA graphics card was found'}")
+    average = copy.deepcopy(model).eval()  # A running average of the model reads better than any one moment of it.
+    optimizer = torch.optim.AdamW(model.parameters(), lr=rate, weight_decay=0.02)
+    half = device == "cuda"
+    kind = torch.bfloat16 if half and torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
+    scaler = torch.amp.GradScaler(enabled=half and kind == torch.float16)
+    step, best, spent = 0, 0.0, 0.0
+    if saved:
+        model.load_state_dict(saved["now"])
+        average.load_state_dict(saved["model"])
+        optimizer.load_state_dict(saved["optimizer"])
+        scaler.load_state_dict(saved["scaler"]) if saved["scaler"] and scaler.is_enabled() else None
+        step, best, spent = saved["step"], saved["best"], saved["spent"]
+        print(f"Carrying on from step {step:,}")
+
+    def keep():
+        save(LAST, size=size, steps=steps, batch=batch, step=step, best=best, spent=spent + time.time() - started, model=average.state_dict(),
+             now=model.state_dict(), optimizer=optimizer.state_dict(), scaler=scaler.state_dict())
+
+    print("Writing the first practice cells", flush=True)
+    questions = exam("check", 1000)
+    pool = PracticePool(pool_size, workers, seed=step)
     loss_of = nn.CTCLoss(blank=BLANK, zero_infinity=True)
-    rng, started, step, running = np.random.default_rng(0), time.time(), 0, 0.0
-
-    for epoch in range(a.epochs):
-        for x, t, l in batches(*train, a.batch, rng):
-            x = (x.to(device)[:, None].float() / 255).contiguous(memory_format=torch.channels_last)
+    started, first, running = time.time(), step, None
+    try:
+        pool.wait_for(min(20_000, pool_size, steps * batch))
+        started = time.time()
+        batches = pool.batches(batch, np.random.default_rng(step))
+        model.train()
+        while step < steps:
+            x, t, l = next(batches)
+            x = x.to(device, non_blocking=True, memory_format=torch.channels_last).float() / 255
             x = (x * (0.8 + 0.4 * torch.rand(len(x), 1, 1, 1, device=device))).clamp(0, 1)
-            out = model(x).transpose(0, 1)
+            for group in optimizer.param_groups:
+                group["lr"] = rate_at(step, steps, rate)
+            with torch.autocast(device, kind, enabled=half):
+                out = model(x).transpose(0, 1)
             loss = loss_of(out, t.to(device), torch.full((len(l),), out.shape[0]), l)
-            optimizer.zero_grad()
-            loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), 5.0)
-            optimizer.step()
-            schedule.step()
+            optimizer.zero_grad(set_to_none=True)
+            scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            nn.utils.clip_grad_norm_(model.parameters(), 2.0)
+            scaler.step(optimizer)
+            scaler.update()
             step += 1
-            running = loss.item() if step == 1 else running * 0.98 + loss.item() * 0.02
-            if step % 200 == 0:
-                print(f"epoch {epoch + 1} step {step}/{steps} loss {running:.3f} {time.time() - started:.0f}s", flush=True)
-        torch.save({k: v.cpu() for k, v in model.state_dict().items()}, a.out)
-        print(f"epoch {epoch + 1}: unseen cells read perfectly {score(model.cpu(), *test):.1%}", flush=True)
-        model.to(device)
+            with torch.no_grad():
+                hold = min(0.999, step / (step + 20))
+                for a, b in zip(average.state_dict().values(), model.state_dict().values()):
+                    a.lerp_(b, 1 - hold) if a.is_floating_point() else a.copy_(b)
 
-
-if __name__ == "__main__":
-    main()
+            if step % 100 == 0:
+                pool.check()
+                value = loss.item()
+                running = value if running is None else running * 0.8 + value * 0.2
+                pace = (time.time() - started) / (step - first)
+                print(f"step {step:,} of {steps:,}  loss {running:.3f}  about {clock(pace * (steps - step))} left  "
+                      f"({pool.made:,} cells made)", flush=True)
+            if step % check_every == 0 or step == steps:
+                marks = grade(average, questions, device)
+                overall = sum(marks.values()) / len(marks)
+                note = ""
+                if overall > best:
+                    best, note = overall, "  (best so far, saved)"
+                    save(BEST, size=size, model={k: v.cpu() for k, v in average.state_dict().items()}, step=step, marks=marks)
+                print("  read perfectly, new people: " + ", ".join(f"{k} {v:.1%}" for k, v in marks.items()) + note, flush=True)
+                keep()
+    except KeyboardInterrupt:
+        print("\nStopping. Your progress is saved. Run the same command to carry on.")
+        keep()
+        return
+    finally:
+        pool.close()
+    print(f"Finished in {clock(spent + time.time() - started)}. Now run: python run.py score")

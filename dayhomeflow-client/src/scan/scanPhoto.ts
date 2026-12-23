@@ -2,7 +2,8 @@ import type { KnownChild } from "./decode";
 import type { ScanReply, ScanRequest } from "./reader.worker";
 import type { SheetReading } from "./sheet";
 
-export const MODEL_VERSION = "cell-reader-1";
+/** `python run.py use` in ml/scan sets the variable on your own computer, to try a model you just trained. */
+export const MODEL_VERSION: string = import.meta.env.VITE_SCAN_MODEL || "cell-reader-1";
 
 /** Reads a sheet in the background on this device. The photo is never uploaded. */
 export function scanPhoto(photo: Blob, children: KnownChild[]): Promise<SheetReading> {
