@@ -11,8 +11,12 @@ from alphabet import HEIGHT, WIDTH
 PAD = 4
 
 
-def prep_cell(gray):
-    """gray: uint8, dark ink on a light, evenly lit background. Returns (ink 0..1, has_ink)."""
+def prep_cell(gray, min_kept=0):
+    """gray: uint8, dark ink on a light, evenly lit background. Returns (ink 0..1, has_ink).
+
+    With min_kept, cells where less than that share of the ink survives count as empty. Training uses
+    it to throw away cells whose text can no longer be read off the picture.
+    """
     h, w = gray.shape
     blank = np.zeros((HEIGHT, WIDTH), np.float32)
     ink = 255 - gray
@@ -31,7 +35,7 @@ def prep_cell(gray):
             continue  # Leftover line, or writing from the next cell.
         keep[i] = True
 
-    if not keep.any():
+    if not keep.any() or stats[keep, 4].sum() < min_kept * stats[1:, 4].sum():
         return blank, False
 
     boxes = stats[keep]

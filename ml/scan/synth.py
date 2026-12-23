@@ -1,242 +1,356 @@
-"""Makes training cells: real handwritten characters from EMNIST, plus handwriting fonts.
+"""Makes practice cells that look like a photographed attendance sheet.
 
-    python synth.py --emnist DIR --fonts DIR --out DIR --count 200000 --seed 1
+Most are built from real handwriting: whole numbers exactly as someone wrote them, and times, names
+and words put together from one person's own letters. The rest use handwriting fonts, mainly for
+joined-up writing. Every cell is new, so the model never sees the same one twice.
 """
-import argparse
-import gzip
-from multiprocessing import Pool
-from pathlib import Path
+from functools import lru_cache
 
 import cv2
 import names
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from alphabet import HEIGHT, WIDTH, encode
+from alphabet import encode
+from data import DATA, Pieces
 from prep import prep_cell
 
-CLASSES = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 MORE_NAMES = """ayaan aarav aisha amira anaya arjun ibrahim yusuf musa zara zoya fatima omar hassan maryam
 mateo sofia santiago valentina diego camila lucia thiago linh minh anh kai mei wei jia hiro yuki sakura
 chidi amara kwame zainab adaeze olu noor layla leila rami sami elif emre oisin niamh saoirse freya bjorn
 ingrid soren chloe zoe theo mila luca leo nora ezra isla wren jude remy ivy finn quinn rowan sage river
 gurpreet simran harpreet jasleen manpreet dilshan priya rohan kiran tariq bilal hamza khadija nadia""".split()
+MORE_LAST = """rahim rahman noor haddad singh kaur gill dhillon sidhu khan ahmed ali hussain malik patel sharma
+nguyen tran pham le wong chan chen li wang zhang kim park garcia silva santos reyes cruz petrov novak olsen
+boateng mensah okafor adeyemi osei tremblay gagnon roy cote macdonald oconnor""".split()
 ABSENT = ["absent", "abs", "a", "away", "sick", "absent", "a"]
-OFF = ["x", "x", "off", "closed", "-", "n/a".replace("/", "")]
-
-FONTS, PRINT, GLYPHS = [], [], {}
+OFF = ["x", "x", "off", "closed", "-"]
 
 
-def load(emnist, fonts, split="train"):
-    def idx(name, header):
-        with gzip.open(Path(emnist) / f"byclass-{split}-{name}.gz", "rb") as f:
-            return np.frombuffer(f.read(), np.uint8, offset=header)
+class Writers:
+    """Real handwriting, sorted so that one person's letters can be used together."""
 
-    labels = idx("labels-idx1", 8)
-    images = idx("images-idx3", 16).reshape(-1, 28, 28).transpose(0, 2, 1)  # Stored sideways.
-    for i, c in enumerate(CLASSES):
-        GLYPHS[c] = images[np.flatnonzero(labels == i)[:9000]].copy()
-    folder = Path(fonts)
-    FONTS.extend(sorted((folder / ("train" if split == "train" else "test")).glob("*.ttf")))
-    PRINT.extend(sorted((folder / "print").glob("*.ttf")))
+    def __init__(self, split):
+        self.split = split
+        self.numbers, self.letters = Pieces(f"numbers-{split}"), Pieces(f"letters-{split}")
+        self.numbers_by, self.letters_by, self.by_letter = {}, {}, {}
+        for i, w in enumerate(self.numbers.writers):
+            self.numbers_by.setdefault(w, []).append(i)
+        for i, (c, w) in enumerate(zip(self.letters.texts, self.letters.writers)):
+            self.letters_by.setdefault(w, {}).setdefault(c, []).append(i)
+            self.by_letter.setdefault(c, []).append(i)
+        self.people = sorted(self.letters_by)
+        self.fonts = sorted((DATA / "fonts" / ("train" if split == "train" else "test")).glob("*.ttf"))
+        self.print = sorted((DATA / "fonts" / "print").glob("*.ttf"))
+
+
+@lru_cache(64)
+def open_font(path, size, weight):
+    font = ImageFont.truetype(path, size)
+    if weight is not None:
+        try:
+            axes = font.get_variation_axes()
+            font.set_variation_by_axes([a["minimum"] + weight * (a["maximum"] - a["minimum"]) if b"eight" in a["name"] else a["default"] for a in axes])
+        except OSError:
+            pass  # Not a variable font.
+    return font
+
+
+def time_text(rng):
+    hour = int(rng.integers(5, 20))
+    minute = int(rng.integers(0, 60)) if rng.random() < 0.5 else int(rng.integers(0, 12)) * 5
+    shown = hour if rng.random() < 0.06 else hour % 12 or 12
+    text = f"{shown:02}" if rng.random() < 0.08 else f"{shown}"
+    if rng.random() > 0.06:  # Otherwise, just the hour.
+        text += f"{rng.choice([':', '.', '', '-'], p=[0.84, 0.08, 0.07, 0.01])}{minute:02}"
+    if rng.random() < 0.4:
+        ap = "am" if hour < 12 else "pm"
+        text += rng.choice([ap, f" {ap}", ap[0], ap.upper()], p=[0.5, 0.2, 0.1, 0.2])
+    return text
+
+
+def read_names(kind):
+    """The package's own lists. Its helper functions read the whole file again for every name."""
+    return [line.split()[0].title() for line in open(names.FILES[kind])]
+
+
+FIRST, LAST = read_names("first:female") + read_names("first:male"), read_names("last")
+
+
+def name_text(rng):
+    first = FIRST[int(len(FIRST) * rng.random() ** 2)] if rng.random() < 0.55 else str(rng.choice(MORE_NAMES)).title()
+    last = LAST[int(len(LAST) * rng.random() ** 2)] if rng.random() < 0.6 else str(rng.choice(MORE_LAST)).title()
+    form = rng.random()
+    text = first if form < 0.4 else f"{first} {last}" if form < 0.75 else f"{first} {last[0]}" if form < 0.9 else f"{first} {last[0]}."
+    look = rng.random()
+    return text.lower()[:24] if look < 0.12 else text.upper()[:24] if look < 0.2 else text[:24]
 
 
 def sample_text(rng):
     r = rng.random()
-    if r < 0.5:
-        hour = int(rng.integers(5, 20))
-        minute = int(rng.integers(0, 60)) if rng.random() < 0.6 else int(rng.integers(0, 12)) * 5
-        shown = hour if rng.random() < 0.06 else hour % 12 or 12
-        sep = rng.choice([":", ".", ""], p=[0.86, 0.09, 0.05])
-        text = f"{shown:02}" if rng.random() < 0.08 else f"{shown}"
-        if rng.random() < 0.06:
-            pass  # Just the hour.
-        else:
-            text += f"{sep}{minute:02}"
-        if rng.random() < 0.42:
-            ap = "am" if hour < 12 else "pm"
-            text += rng.choice([ap, f" {ap}", ap[0], ap.upper()], p=[0.5, 0.2, 0.1, 0.2])
-        return text
-    if r < 0.6:
+    if r < 0.56:
+        return time_text(rng)
+    if r < 0.65:
         value = int(rng.integers(2, 48)) / 4
         return f"{value:g}" if rng.random() < 0.85 else f"{value:.2f}"
-    if r < 0.69:
+    if r < 0.73:
         text = str(rng.choice(ABSENT if rng.random() < 0.65 else OFF))
-        return text.upper() if rng.random() < 0.2 else text
-    first = names.get_first_name() if rng.random() < 0.6 else str(rng.choice(MORE_NAMES)).title()
-    last = names.get_last_name()
-    form = rng.random()
-    text = first if form < 0.4 else f"{first} {last}" if form < 0.75 else f"{first} {last[0]}" if form < 0.9 else f"{first} {last[0]}."
-    return text.lower() if rng.random() < 0.12 else text[:24]
+        return text.upper() if rng.random() < 0.25 else text
+    return name_text(rng)
 
 
-def from_glyphs(text, rng):
-    """A line of real handwritten characters, sized the way letters sit on a line."""
-    tall = int(rng.integers(34, 54))
-    canvas = np.zeros((tall * 2, len(text) * tall + 60), np.uint8)
-    x, base = 12, int(tall * 1.4)
-    gap = rng.uniform(-0.02, 0.14) * tall
-    for c in text:
-        if c == " ":
-            x += int(tall * rng.uniform(0.3, 0.6))
+# ---- Real handwriting -------------------------------------------------------------------------
+
+def real_number(w, rng):
+    """A number exactly as someone wrote it. Often made into a time by adding a colon between two digits."""
+    i = int(rng.integers(len(w.numbers)))
+    ink, text = w.numbers[i], str(w.numbers.texts[i])
+    if rng.random() < 0.25:
+        return ink, text
+
+    # Digits that don't touch can be told apart, so the colon goes where it belongs.
+    count, _, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    spans = sorted((int(x), int(x + bw)) for x, y, bw, bh, area in stats[1:] if area > 40)
+    merged = []
+    for a, b in spans:
+        if merged and a < merged[-1][1] - 2:
+            merged[-1][1] = max(b, merged[-1][1])
+        else:
+            merged.append([a, b])
+    if len(merged) != len(text):
+        return ink, text
+    runs = [(s, n) for n in (3, 4) for s in range(len(text) - n + 1)
+            if 1 <= int(text[s:s + n - 2]) <= 12 and text[s] != "0" and int(text[s + n - 2:s + n]) < 60]
+    if not runs:
+        return ink, text
+    start, n = runs[rng.integers(len(runs))]
+    text, split = text[start:start + n], start + n - 2
+    left = ink[:, merged[start][0]:merged[split - 1][1]]
+    right = ink[:, merged[split][0]:merged[start + n - 1][1]]
+    if rng.random() < 0.07:
+        gap = np.zeros((len(ink), max(0, merged[split][0] - merged[split - 1][1])), np.uint8)
+        return np.hstack([left, gap, right]), text
+    sep = ":" if rng.random() < 0.9 else "."
+    body = np.flatnonzero(right.any(1))
+    dots = small_mark(sep, len(ink), int(body[-1]), max(20, int(body[-1] - body[0])), rng)
+    space = [np.zeros((len(ink), int(rng.integers(0, 12))), np.uint8) for _ in range(2)]
+    return np.hstack([left, space[0], dots, space[1], right]), text[:n - 2] + sep + text[n - 2:]
+
+
+def small_mark(c, height, base, tall, rng):
+    """A colon, dot, dash or apostrophe, drawn the quick way people draw them."""
+    r = max(2, int(rng.integers(2, 6)))
+    wide = int(tall * rng.uniform(0.2, 0.45)) if c == "-" else 2 * r + int(rng.integers(2, 9))
+    out = np.zeros((height, wide), np.uint8)
+    for at in {":": (rng.uniform(0.02, 0.25), rng.uniform(0.45, 0.8)), ".": (rng.uniform(-0.02, 0.08),), "'": (rng.uniform(0.85, 1),), "-": (rng.uniform(0.35, 0.55),)}[c]:
+        y = int(base - tall * at)
+        if c == "-":
+            cv2.line(out, (1, y), (wide - 2, y + int(rng.integers(-3, 4))), 255, r)
             continue
-        if c in ":.-'":
-            r = max(2, int(tall * rng.uniform(0.045, 0.085)))
-            spots = {":": (0.18, 0.55), ".": (0.03,), "'": (0.92,), "-": (0.42,)}[c]
-            for s in spots:
-                cy = base - int(tall * (s + rng.uniform(-0.05, 0.05)))
-                if c == "-":
-                    cv2.line(canvas, (x, cy), (x + tall // 3, cy + int(rng.integers(-3, 4))), 255, r)
-                else:
-                    cv2.ellipse(canvas, (x + r, cy), (r, int(r * rng.uniform(1, 1.7))), 0, 0, 360, 255, -1)
-            x += (tall // 3 if c == "-" else 2 * r) + int(tall * 0.08)
-            continue
-        glyph = GLYPHS[c][rng.integers(len(GLYPHS[c]))]
-        ys, xs = np.nonzero(glyph > 60)
-        if len(ys) == 0:
-            continue
-        glyph = glyph[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-        size = 0.64 if c in "acemnorsuvwxz" else 0.95
-        drop = 0.28 if c in "gjpqy" else 0
-        gh = max(6, int(tall * size * rng.uniform(0.88, 1.1)))
-        gw = max(3, int(glyph.shape[1] * gh / glyph.shape[0] * rng.uniform(0.85, 1.15)))
-        gw = min(gw, int(tall * 1.1))
-        glyph = cv2.resize(glyph, (gw, gh), interpolation=cv2.INTER_CUBIC)
-        top = base - gh + int(tall * (drop + rng.uniform(-0.05, 0.05)))
-        area = canvas[top:top + gh, x:x + gw]
-        np.maximum(area, glyph[:area.shape[0], :area.shape[1]], out=area)
-        x += gw + int(gap + rng.uniform(-0.03, 0.05) * tall)
-    canvas = canvas[:, :x + 12]
-    k = int(rng.integers(0, 3))
-    if k == 1:
-        canvas = cv2.dilate(canvas, np.ones((2, 2), np.uint8))
-    elif k == 2 and tall > 44:
-        canvas = cv2.erode(canvas, np.ones((2, 2), np.uint8))
-    return canvas
-
-
-def from_font(text, rng):
-    pool = PRINT if rng.random() < 0.08 else FONTS
-    font = ImageFont.truetype(str(pool[rng.integers(len(pool))]), int(rng.integers(34, 60)))
-    if rng.random() < 0.5:  # Letters drift instead of sitting on a perfect line.
-        parts = [(c, font.getlength(c)) for c in text]
-        image = Image.new("L", (int(sum(p[1] for p in parts) + 60 + 3 * len(text)), 130), 0)
-        pen, x = ImageDraw.Draw(image), 20.0
-        spread = rng.uniform(0, 3)
-        for c, width in parts:
-            pen.text((x, 25 + rng.uniform(-2.5, 2.5)), c, font=font, fill=255)
-            x += width + rng.uniform(-0.5, 1) * spread
-    else:
-        image = Image.new("L", (int(font.getlength(text)) + 60, 130), 0)
-        ImageDraw.Draw(image).text((20, 25), text, font=font, fill=255)
-    out = np.asarray(image).copy()
-    if rng.random() < 0.3:
-        out = cv2.dilate(out, np.ones((2, 2), np.uint8))
+        x = wide // 2 + int(rng.integers(-1, 2))
+        flick = (int(rng.integers(-3, 3)), int(rng.integers(0, 8 if c != "'" else 14)))
+        cv2.line(out, (x, y), (x + flick[0], y + flick[1]), 255, r)
     return out
 
 
-def make_cell(text, rng):
-    ink = from_glyphs(text, rng) if rng.random() < 0.5 else from_font(text, rng)
-    ys, xs = np.nonzero(ink > 60)
-    if len(ys) == 0:
-        return None
-    ink = ink[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    ih, iw = ink.shape
+def from_letters(text, w, rng):
+    """Words and times put together from one person's own letters."""
+    mine = w.letters_by[w.people[rng.integers(len(w.people))]]
+    canvas = np.zeros((190, 90 * len(text) + 80), np.uint8)
+    base, x, tall = 115, 20, 48
+    gap = rng.normal(5, 5) if rng.random() < 0.8 else rng.uniform(-8, 0)  # Some people let their letters touch.
+    drift, jitter = rng.uniform(-0.06, 0.06), rng.uniform(0, 3)
+    for c in text:
+        if c == " ":
+            x += int(rng.integers(14, 32))
+            continue
+        line = int(base + drift * x + rng.normal(0, jitter))
+        if c in ":.-'":
+            mark = small_mark(c, 190, line, tall, rng)
+            canvas[:, x:x + mark.shape[1]] |= mark
+            x += mark.shape[1] + int(rng.integers(-2, 8))
+            continue
+        options = mine.get(c) or w.by_letter[c]
+        ink = w.letters[options[rng.integers(len(options))]]
+        if c in "17" and rng.random() < 0.2:
+            ink = restyle(ink, c, rng)
+        h, gw = ink.shape
+        if h > 85 or gw > 85:
+            ink = cv2.resize(ink, None, fx=80 / max(h, gw), fy=80 / max(h, gw), interpolation=cv2.INTER_AREA)
+            h, gw = ink.shape
+        if c.isdigit():
+            tall = h
+        top = min(190 - h, max(0, line - h + (int(h * 0.32) if c in "gjpqy" else 0)))
+        x = max(0, x)
+        np.maximum(canvas[top:top + h, x:x + gw], ink, out=canvas[top:top + h, x:x + gw])
+        x += gw + int(gap + rng.normal(0, 2))
+    return canvas
 
-    # Slant and tilt.
-    shear, turn = rng.uniform(-0.3, 0.3), np.deg2rad(rng.uniform(-5, 5))
-    m = np.float32([[1, shear, 0], [np.tan(turn), 1, 0]])
-    ends = m @ np.float32([[0, iw, 0, iw], [0, 0, ih, ih], [1, 1, 1, 1]])
-    m[:, 2] = -ends.min(1)
-    size = np.ceil(ends.max(1) - ends.min(1)).astype(int) + 1
+
+def restyle(ink, c, rng):
+    """Some people cross their sevens, or give a one a flag and a foot. American forms rarely show it."""
+    ink = np.pad(ink, ((0, 0), (8, 8)))
+    h, w = ink.shape
+    thick = max(2, int(rng.integers(3, 7)))
+    if c == "7":
+        y = int(h * rng.uniform(0.42, 0.6))
+        xs = np.flatnonzero(ink[y])
+        if len(xs):
+            half = int(rng.integers(7, 13))
+            cv2.line(ink, (int(xs.mean()) - half, y + int(rng.integers(-2, 3))), (int(xs.mean()) + half, y + int(rng.integers(-4, 2))), 255, thick)
+    else:
+        xs = np.flatnonzero(ink[min(3, h - 1)])
+        if len(xs):
+            cv2.line(ink, (int(xs.mean()), 2), (max(0, int(xs.mean()) - int(rng.integers(6, 13))), int(h * rng.uniform(0.15, 0.32))), 255, thick)
+        if rng.random() < 0.3:
+            xs = np.flatnonzero(ink[max(0, h - 4)])
+            if len(xs):
+                cv2.line(ink, (max(0, int(xs.mean()) - 8), h - 3), (min(w - 1, int(xs.mean()) + 8), h - 3), 255, thick)
+    return ink
+
+
+# ---- Fonts ------------------------------------------------------------------------------------
+
+def from_font(text, w, rng):
+    pool = w.print if rng.random() < 0.04 else w.fonts
+    font = open_font(str(pool[rng.integers(len(pool))]), int(rng.choice([60, 68, 76])), float(rng.choice([0, 0.35, 0.7])))
+    left, top, right, bottom = font.getbbox(text)
+    loose = rng.random() < 0.5  # Letters drift instead of sitting on a perfect line.
+    image = Image.new("L", (int(right - min(left, 0)) + 60 + 4 * len(text), int(bottom - min(top, 0)) + 40), 0)
+    pen, x, y = ImageDraw.Draw(image), 25.0 - min(left, 0), 15 - min(top, 0)
+    if not loose:
+        pen.text((x, y), text, font=font, fill=255)
+        return np.asarray(image).copy()
+    spread = rng.uniform(0, 3)
+    for c in text:
+        pen.text((x, y + rng.uniform(-2.5, 2.5)), c, font=font, fill=255)
+        x += font.getlength(c) + rng.uniform(-0.6, 1) * spread
+    return np.asarray(image).copy()
+
+
+# ---- Pen, paper and camera ----------------------------------------------------------------------
+
+def change_pen(ink, rng):
+    """Draws the same strokes with a different pen, from a fine ballpoint to a marker."""
+    if len(ink) > 56:  # Finding the middle of each stroke is slow on big pictures.
+        ink = cv2.resize(ink, None, fx=56 / len(ink), fy=56 / len(ink), interpolation=cv2.INTER_AREA)
+    smooth = cv2.GaussianBlur(np.pad(ink, 6), (0, 0), 1)
+    middle = cv2.ximgproc.thinning(((smooth > 110) * 255).astype(np.uint8))
+    size = int(rng.choice([2, 3, 4, 5, 6, 8], p=[0.16, 0.27, 0.24, 0.16, 0.1, 0.07]))
+    drawn = cv2.dilate(middle, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size)))
+    return cv2.GaussianBlur(drawn, (0, 0), 0.7)
+
+
+def waves(h, w, cell, rng):
+    """Smooth random bumps from -1 to 1."""
+    small = rng.uniform(-1, 1, (h // cell + 2, w // cell + 2)).astype(np.float32)
+    return cv2.resize(small, (w, h), interpolation=cv2.INTER_CUBIC)
+
+
+def bend(ink, rng):
+    """Slant, tilt and a slight wobble, so no two copies of a letter look the same."""
+    h, w = ink.shape
+    shear = rng.uniform(-0.25, 0.25) if rng.random() < 0.6 else rng.uniform(-0.45, 0.6)
+    turn = np.deg2rad(rng.uniform(-6, 6))
+    stretch = rng.uniform(0.72, 1.2)
+    m = np.float32([[stretch, -shear, 0], [np.tan(turn), 1, 0]])
+    ends = m @ np.float32([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1]])
+    m[:, 2] = 3 - ends.min(1)
+    size = np.ceil(ends.max(1) - ends.min(1)).astype(int) + 6
     ink = cv2.warpAffine(ink, m, (int(size[0]), int(size[1])))
+    if rng.random() < 0.5:
+        h, w = ink.shape
+        ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+        cell, by = int(rng.integers(18, 45)), rng.uniform(0.8, 3.2)
+        ink = cv2.remap(ink, xs + by * waves(h, w, cell, rng), ys + by * waves(h, w, cell, rng), cv2.INTER_LINEAR)
+    return ink
+
+
+def trim(ink):
+    ys, xs = np.flatnonzero((ink > 60).any(1)), np.flatnonzero((ink > 60).any(0))
+    return ink[ys[0]:ys[-1] + 1, xs[0]:xs[-1] + 1] if len(ys) else None
+
+
+def draw(rng, w):
+    r = rng.random()
+    if r < 0.3:
+        return real_number(w, rng)
+    text = sample_text(rng)
+    return (from_letters(text, w, rng) if r < 0.68 else from_font(text, w, rng)), text
+
+
+def make_cell(rng, w, drawn=None):
+    """One practice cell and its text, or None if the writing got lost."""
+    ink, text = drawn or draw(rng, w)
+    ink = trim(ink)
+    if ink is None:
+        return None
+    if rng.random() < 0.6:
+        ink = change_pen(ink, rng)
+    ink = trim(bend(ink, rng))
+    if ink is None:
+        return None
     ih, iw = ink.shape
 
-    # Place it in a cell, photographed small or large, a little off center.
-    ch, cw = int(ih * rng.uniform(1.25, 3.4)), int(iw * rng.uniform(1.06, 2.2)) + 8
+    # Place it in a box, a little off center. Small boxes leave little room.
+    ch, cw = int(ih * rng.uniform(1.12, 3)), int(iw * rng.uniform(1.04, 2)) + 8
+    y, x = int(rng.uniform(0.05, 0.95) * (ch - ih)), int(rng.uniform(0.02, 0.8) * (cw - iw))
     cell = np.zeros((ch, cw), np.float32)
-    y, x = int(rng.uniform(0.1, 0.9) * (ch - ih)), int(rng.uniform(0.02, 0.7) * (cw - iw))
     cell[y:y + ih, x:x + iw] = ink
     if text[-1] in "mM" and rng.random() < 0.2:  # The end of "am" ran over the line and was cut off.
-        cell[:, x + int(iw * rng.uniform(0.86, 1)):] = 0
-    if rng.random() < 0.16:  # The end of the box on the left ran over into this one.
-        piece = from_glyphs(str(rng.choice(list("mmmnaykgr0535"))), rng)
-        ys, xs = np.nonzero(piece > 60)
-        if len(ys):
-            piece = piece[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-            piece = piece[:, int(piece.shape[1] * rng.uniform(0, 0.8)):]
-            ph = max(4, int(ih * rng.uniform(0.4, 0.8)))
-            pw = max(2, int(piece.shape[1] * ph / piece.shape[0]))
-            piece = cv2.resize(piece, (pw, ph))
-            inset = int(rng.uniform(0, 0.2) * ih)  # Erasing the line leaves a small gap before it.
-            room = inset + pw + int(rng.uniform(0.05, 0.6) * ih)
-            cell = np.pad(cell, ((0, 0), (max(0, room - x), 0)))
-            cw = cell.shape[1]
-            top = min(ch - ph, max(0, y + int(rng.uniform(-0.2, 0.7) * ih)))
-            cell[top:top + ph, inset:inset + pw] = np.maximum(cell[top:top + ph, inset:inset + pw], piece)
+        cell[:, x + int(iw * rng.uniform(0.88, 1)):] = 0
+    if rng.random() < 0.12:  # The end of the box on the left ran over into this one.
+        piece = w.letters[int(rng.integers(len(w.letters)))]
+        piece = piece[:, int(piece.shape[1] * rng.uniform(0.3, 0.8)):]
+        ph, inset = min(ch, max(4, int(ih * rng.uniform(0.3, 0.7)))), int(rng.uniform(0, 0.12) * ih)
+        pw = max(2, int(piece.shape[1] * ph / piece.shape[0]))
+        cell = np.pad(cell, ((0, 0), (max(0, inset + pw + int(rng.uniform(0.15, 0.6) * ih) - x), 0)))
+        cw = cell.shape[1]
+        top = min(ch - ph, max(0, y + int(rng.uniform(-0.2, 0.7) * ih)))
+        cell[top:top + ph, inset:inset + pw] = np.maximum(cell[top:top + ph, inset:inset + pw], cv2.resize(piece, (pw, ph)))
     if rng.random() < 0.25:  # Traces of the ruled line that weren't fully removed.
-        t = int(rng.integers(1, 3))
+        t, dark = int(rng.integers(1, 4)), rng.uniform(60, 220)
         if rng.random() < 0.5:
-            cell[:, 0:t] = np.maximum(cell[:, 0:t], rng.uniform(60, 220))
+            cell[:, :t] = np.maximum(cell[:, :t], dark)
         else:
-            cell[ch - t:, :] = np.maximum(cell[ch - t:, :], rng.uniform(60, 220))
-    if rng.random() < 0.15:  # A gap where a removed line crossed the writing.
+            cell[ch - t:] = np.maximum(cell[ch - t:], dark)
+    if rng.random() < 0.12:  # A gap where a removed line crossed the writing.
         gx = int(rng.integers(0, cw))
-        cell[:, gx:gx + int(rng.integers(1, 4))] = 0
+        cell[:, gx:gx + int(rng.integers(1, 5))] = 0
 
-    shrink = rng.uniform(0.32, 1.0)
-    cell = cv2.resize(cell, None, fx=shrink, fy=shrink, interpolation=cv2.INTER_AREA)
-    if rng.random() < 0.6:
-        cell = cv2.GaussianBlur(cell, (0, 0), rng.uniform(0.3, 1.3))
-    cell *= rng.uniform(0.45, 0.95)
+    # Photographed from near or far: the writing ends up 11 to 60 pixels tall.
+    shrink = min(1.0, float(np.exp(rng.uniform(np.log(11), np.log(60)))) / ih)
+    cell = cv2.resize(cell, (max(6, int(cw * shrink)), max(6, int(ch * shrink))), interpolation=cv2.INTER_AREA)
+    if rng.random() < 0.65:
+        cell = cv2.GaussianBlur(cell, (0, 0), rng.uniform(0.3, 1.2))
+    peak = np.percentile(cell[cell > 40], 90) if (cell > 40).any() else 255
+    cell *= rng.uniform(125, 235) / peak
+    if rng.random() < 0.35:  # Ink that fades and skips.
+        cell *= 1 - rng.uniform(0.1, 0.45) * np.abs(waves(*cell.shape, 9, rng))
     cell += rng.normal(0, rng.uniform(1, 9), cell.shape)
     gray = np.clip(250 - cell, 0, 255).astype(np.uint8)
     if rng.random() < 0.4:
         gray = cv2.imdecode(cv2.imencode(".jpg", gray, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(45, 92))])[1], 0)
-    out, has_ink = prep_cell(gray)
-    return out if has_ink else None
+    out, has_ink = prep_cell(gray, min_kept=0.7)
+    return ((out * 255).clip(0, 255).astype(np.uint8), text.lower()) if has_ink else None
 
 
-def job(args):
-    seed, count = args
-    rng = np.random.default_rng(seed)
-    import random
-    random.seed(seed)
-    x = np.zeros((count, HEIGHT, WIDTH), np.uint8)
-    texts = []
+def make_many(rng, writers, count):
+    images, texts = [], []
     while len(texts) < count:
-        text = sample_text(rng)
-        cell = make_cell(text, rng)
-        if cell is None:
-            continue
-        x[len(texts)] = np.clip(cell * 255, 0, 255).astype(np.uint8)
-        texts.append(text.lower())
-    return x, texts
+        cell = make_cell(rng, writers)
+        if cell:
+            images.append(cell[0])
+            texts.append(encode(cell[1]))
+    return np.stack(images), texts
 
 
-def generate(count, seed, workers=2):
-    chunk = 1000
-    with Pool(workers) as pool:
-        parts = pool.map(job, [(seed * 100003 + i, chunk) for i in range(count // chunk)], chunksize=2)
-    return np.concatenate([p[0] for p in parts]), [t for p in parts for t in p[1]]
-
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--emnist", required=True)
-    p.add_argument("--fonts", required=True)
-    p.add_argument("--out", required=True)
-    p.add_argument("--count", type=int, default=100_000)
-    p.add_argument("--seed", type=int, default=1)
-    p.add_argument("--split", default="train", choices=["train", "test"])
-    a = p.parse_args()
-    load(a.emnist, a.fonts, a.split)
-    images, texts = generate(a.count, a.seed)
-    lengths = np.array([len(encode(t)) for t in texts], np.uint8)
-    targets = np.zeros((len(texts), 28), np.uint8)
-    for row, t in zip(targets, texts):
-        row[:len(t)] = encode(t)
-    Path(a.out).mkdir(parents=True, exist_ok=True)
-    np.save(f"{a.out}/{a.split}-{a.seed}-x.npy", images)
-    np.savez(f"{a.out}/{a.split}-{a.seed}-y.npz", targets=targets, lengths=lengths)
-    print(a.split, a.seed, images.shape)
+if __name__ == "__main__":  # A quick look at what the model is given: writes practice.png.
+    rng, w, rows = np.random.default_rng(), Writers("train"), []
+    while len(rows) < 80:
+        if cell := make_cell(rng, w):
+            image = cv2.copyMakeBorder(255 - cell[0], 2, 14, 2, 2, cv2.BORDER_CONSTANT, value=255)
+            cv2.putText(image, cell[1], (4, 52), 0, 0.4, 90, 1, cv2.LINE_AA)
+            rows.append(image)
+    cv2.imwrite("practice.png", np.vstack([np.hstack(rows[i:i + 5]) for i in range(0, 80, 5)]))
+    print("Saved practice.png")

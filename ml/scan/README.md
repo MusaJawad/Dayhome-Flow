@@ -9,58 +9,67 @@ photo -> find the table -> cut out each box -> CellReader -> rules for that colu
 ```
 
 - **Finding the table:** plain image processing in TypeScript. Evens out shadows, finds ruled lines, and flattens the photo.
-- **CellReader:** a CRNN (convolutions, then a bidirectional LSTM) trained with CTC. 512,338 parameters, a 2 MB file.
+- **CellReader:** convolutions, then bidirectional LSTMs, trained with CTC (`model.py`). The website runs `cell-reader-1`, with
+  512,338 parameters. The one to train now is ten times bigger, takes the same input, and drops into the same code.
 - **Rules:** instead of trusting the likeliest letters, `decode.ts` scores every time, mark or listed name that could be in that box. Unusual or uncertain answers are flagged.
 - **Checking:** the server checks the result against saved records. Nothing is saved until the educator approves it.
 
-## Results
+## Train it on your computer
 
-Measured on 60 made-up sheets (1,776 days), generated after every setting was fixed and scored once.
-
-| Handwriting | Sheets | Days exactly right | Wrong and not flagged |
-| --- | --- | --- | --- |
-| Handwriting fonts not used in training | 30 | 95.4% | 0 |
-| Characters by real people (EMNIST test split) | 30 | 92.6% | 7 |
-| **All** | **60** | **94.0%** | **7 (0.4%)** |
-
-One small change came after this score: a sheet is now refused when over 60% of its entries are doubtful.
-
-**What this doesn't show:** these are simulated photos. Real sheets have joined-up writing, crossings-out,
-creases and other layouts, so expect lower accuracy until it's tested on real ones.
-
-It reads tables with names down the left and either in/out times for a day or 5 to 7 days, or hours for
-5 to 7 days or a month. The Print a sheet page makes one that fits.
-
-## Train it again
+You need [Python](https://www.python.org/downloads/) 3.10 or newer, [Node.js](https://nodejs.org) and about 10 GB of free space. An NVIDIA
+graphics card makes it many times faster. In a terminal in this folder:
 
 ```
-pip install -r requirements.txt
-python synth.py --emnist EMNIST --fonts FONTS --out data --count 80000 --seed 1     # repeat with other seeds
-python synth.py --emnist EMNIST --fonts FONTS --out data --count 6000 --seed 99 --split test
-python train.py --data data --out cell-reader.pt --epochs 5
-python export.py cell-reader.pt ../../dayhomeflow-client/public/models/cell-reader-1.onnx
+python run.py train
 ```
 
-`EMNIST` holds the "byclass" files from NIST. `FONTS` has `train`, `print` and `test` folders of open-licence
-handwriting and ordinary fonts. The current model had 5 epochs on 240,000 cells, then 3 more on 240,000 new
-ones that include writing spilling over from the next box. Each round took under an hour on two CPU cores.
-
-To keep training from the current model, add `--resume cell-reader-1.pt --rate 0.0015`.
-
-## Score it
+The first run installs everything into its own folder, picks the right build for your graphics card, and downloads 1.4 GB of
+handwriting. Stop any time with Ctrl+C and run the same command to carry on. It prints how long is left, and every 1,000 steps it
+tests itself on people it doesn't train on and keeps the best version in `data/best.pt`.
 
 ```
-python make_sheets.py --fonts FONTS/test                                                  # the eight in sheets/
-python make_sheets.py --fonts FONTS/test --emnist EMNIST --many 60 --seed 123 --out big   # a large set
-cd ../../dayhomeflow-client && SHEETS=../ml/scan/big npm run eval:scan
+python run.py test photo.jpg --names "Ava Smith, Noah Lee"    read a real photo and see what it saw in every box
+python run.py score --sheets 40                               compare it with the model on the website
+python run.py use                                             try it in the website on this computer
 ```
 
-## Ship a new version
+If the graphics card runs out of memory, add `--batch 128`. To train for longer, add `--steps 120000`.
 
-The website loads the model as an ordinary file, so there is no model server to run or pay for. Export to a
-new name (`cell-reader-2.onnx`), change `MODEL_VERSION` in `src/scan/scanPhoto.ts`, score it, and deploy the site.
+## What it learns from
+
+- **98,800 real handwritten numbers** and 399,000 single letters from about 3,600 people: the forms in
+  [NIST Special Database 19](https://www.nist.gov/srd/nist-special-database-19), which are in the public domain. `forms.py` finds the boxes on
+  each form and reads the printed answer above them.
+- **Times and names** put together from one person's own letters, with different pens, slants, crossed sevens, tight boxes, blur and
+  faded ink (`synth.py`).
+- **Handwriting fonts** under open licences, for joined-up writing (`fonts.txt`).
+
+Run `python synth.py` inside the environment to save a picture of what the model is given.
+
+People are split into groups that never mix: 2,597 for training, 500 for picking the best version, and 500 for the final score.
+
+## Results of the model on the website
+
+Two honest measures, both on 500 people it has never seen:
+
+| | Read perfectly |
+| --- | --- |
+| Real handwritten numbers, exactly as written, with no rules to help | 39.3% of 2,000 |
+| Days on 20 made-up sheets filled in with real people's letters and digits | 68.8% of 1,104 |
+| Days on 20 made-up sheets in handwriting fonts | 93.9% of 710 |
+
+A small model trained with this kit for 17 minutes on a four-core processor, as a check that it works, read 73.4%, 78.7% and
+93.5% on the same three. It was still behind on names (24.4% against 34.0% read perfectly), which need longer training.
+
+The earlier 94.0% came from easier sheets: thicker pens, neater spacing and letters from the same collection it trained on.
+None of these are photos of real attendance sheets, which is the test that matters most.
 
 ## Improve it with real sheets
 
 Get the educator's permission first, cover or replace children's names, and keep the photos in `ml/scan/real`,
 which git ignores. This repository is public, so real sheets must never be committed.
+
+## Ship a new version
+
+`python export.py data/best.pt OUT.onnx` makes the file to deploy. It can run in the browser as it does now, or on a server.
+A server would mean photos leave the device, so the privacy policy would have to change first.
