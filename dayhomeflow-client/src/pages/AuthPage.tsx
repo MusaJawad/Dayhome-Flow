@@ -1,263 +1,101 @@
 import { useState } from "react";
 import type { SyntheticEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import api from "../api/api";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import api, { errorText } from "../api/api";
+import AuthLayout from "../components/AuthLayout";
+import PasswordField from "../components/PasswordField";
+import { getToken, startSession } from "../lib/session";
+import type { AuthResponse } from "../types";
 
-type AuthMode = "login" | "register";
-
-type AuthResponse = {
-  token: string;
-  email: string;
-};
-
-function AuthPage() {
+function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const navigate = useNavigate();
-
-  const [mode, setMode] = useState<AuthMode>("login");
-
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-
-  const [providerName, setProviderName] = useState("");
-  const [businessName, setBusinessName] = useState("");
-
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
-
+  const [params] = useSearchParams();
   const isLogin = mode === "login";
+  const [error, setError] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
-  const handleSubmit = async (
-    event: SyntheticEvent<HTMLFormElement>
-  ) => {
+  if (getToken()) return <Navigate to="/today" replace />;
+
+  const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? "").trim();
+    const login = { email: text("email"), password: String(form.get("password") ?? "") };
 
-    setErrorMessage("");
-
-    if (!email.trim() || !password.trim()) {
-      setErrorMessage("Please enter your email and password.");
-      return;
-    }
-
-    if (!isLogin && (!providerName.trim() || !businessName.trim())) {
-      setErrorMessage(
-        "Please enter your name and your dayhome/business name."
-      );
-      return;
-    }
-
+    setError("");
+    setIsSending(true);
     try {
-      setIsSubmitting(true);
-
-      const endpoint = isLogin
-        ? "/Auth/login"
-        : "/Auth/register";
-
-      const payload = isLogin
-        ? {
-            email: email.trim(),
-            password
-          }
-        : {
-            email: email.trim(),
-            password,
-            providerName: providerName.trim(),
-            businessName: businessName.trim()
-          };
-
-      const response = await api.post<AuthResponse>(
-        endpoint,
-        payload
-      );
-
-      localStorage.setItem(
-        "dayhomeflow_token",
-        response.data.token
-      );
-
-      localStorage.setItem(
-        "dayhomeflow_email",
-        response.data.email
-      );
-
-      navigate("/dashboard", { replace: true });
-    } catch (error: any) {
-      const validationErrors = error.response?.data?.errors;
-
-      if (validationErrors) {
-        const firstError = Object.values(validationErrors)
-          .flat()
-          .find((value) => typeof value === "string");
-
-        if (typeof firstError === "string") {
-          setErrorMessage(firstError);
-          return;
-        }
-      }
-
-      const message =
-        error.response?.data?.message ||
-        error.response?.data ||
-        "Something went wrong. Please try again.";
-
-      setErrorMessage(
-        typeof message === "string"
-          ? message
-          : "Something went wrong. Please try again."
-      );
-    } finally {
-      setIsSubmitting(false);
+      const { data } = isLogin
+        ? await api.post<AuthResponse>("/Auth/login", login)
+        : await api.post<AuthResponse>("/Auth/register", {
+            ...login,
+            providerName: text("providerName"),
+            businessName: text("businessName"),
+            phone: text("phone") || null
+          });
+      startSession(data.token, data.email);
+      navigate("/today", { replace: true });
+    } catch (err) {
+      setError(errorText(err, "That didn't go through. Try again."));
+      setIsSending(false);
     }
-  };
-
-  const switchMode = () => {
-    setErrorMessage("");
-    setPassword("");
-
-    if (!isLogin) {
-      setProviderName("");
-      setBusinessName("");
-    }
-
-    setMode(isLogin ? "register" : "login");
   };
 
   return (
-    <main className="auth-page">
-      <section className="auth-card">
-        <div className="auth-header">
-          <Link to="/" className="back-link">
-            ← Back to home
-          </Link>
+    <AuthLayout>
+      <form className="form" onSubmit={submit}>
+        <h1>{isLogin ? "Log in" : "Create your account"}</h1>
+        {params.has("reset") && <p className="form-note">Password changed. Log in with your new one.</p>}
+        {params.has("expired") && <p className="form-note">You were logged out for security. Log in to carry on.</p>}
 
-          <h1>
-            {isLogin
-              ? "Welcome back"
-              : "Create your account"}
-          </h1>
-
-          <p>
-            {isLogin
-              ? "Log in to manage children, attendance, and invoice exports."
-              : "Start tracking your dayhome attendance and monthly invoice records."}
-          </p>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="auth-form"
-        >
-          {!isLogin && (
-            <>
-              <div className="form-group">
-                <label htmlFor="providerName">
-                  Your name
-                </label>
-
-                <input
-                  id="providerName"
-                  type="text"
-                  autoComplete="name"
-                  placeholder="Your full name"
-                  value={providerName}
-                  onChange={(event) =>
-                    setProviderName(event.target.value)
-                  }
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="businessName">
-                  Dayhome / Business name
-                </label>
-
-                <input
-                  id="businessName"
-                  type="text"
-                  placeholder="Bright Steps Dayhome"
-                  value={businessName}
-                  onChange={(event) =>
-                    setBusinessName(event.target.value)
-                  }
-                />
-              </div>
-            </>
-          )}
-
-          <div className="form-group">
-            <label htmlFor="email">Email</label>
-
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) =>
-                setEmail(event.target.value)
-              }
-            />
-          </div>
-
-          <div className="form-group">
-            <label htmlFor="password">
-              Password
+        {!isLogin && (
+          <>
+            <label className="field">
+              Your name
+              <input name="providerName" autoComplete="name" maxLength={100} required />
             </label>
+            <label className="field">
+              Dayhome name
+              <input name="businessName" autoComplete="organization" maxLength={150} required />
+            </label>
+            <label className="field">
+              Phone for your invoices (optional)
+              <input name="phone" type="tel" autoComplete="tel" maxLength={25} />
+            </label>
+          </>
+        )}
 
-            <input
-              id="password"
-              type="password"
-              autoComplete={
-                isLogin
-                  ? "current-password"
-                  : "new-password"
-              }
-              placeholder="Enter your password"
-              value={password}
-              onChange={(event) =>
-                setPassword(event.target.value)
-              }
-            />
-          </div>
+        <label className="field">
+          Email
+          <input name="email" type="email" autoComplete="email" maxLength={150} required />
+        </label>
 
-          {errorMessage && (
-            <div className="error-message">
-              {errorMessage}
-            </div>
-          )}
+        <PasswordField
+          label={isLogin ? "Password" : "Password (8 characters or more)"}
+          isNew={!isLogin}
+        />
+        {isLogin && <Link to="/forgot-password">Forgot your password?</Link>}
 
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={isSubmitting}
-          >
-            {isSubmitting
-              ? isLogin
-                ? "Logging in..."
-                : "Creating account..."
-              : isLogin
-                ? "Log in"
-                : "Create account"}
-          </button>
-        </form>
+        {!isLogin && (
+          <p className="form-small">
+            Your information is stored with service providers outside Canada. By creating an account
+            you accept the <Link to="/terms">terms</Link> and
+            the <Link to="/privacy">privacy policy</Link>.
+          </p>
+        )}
 
-        <div className="auth-switch">
-          <span>
-            {isLogin
-              ? "Need an account?"
-              : "Already have an account?"}
-          </span>
+        {error && <p className="form-error" role="alert">{error}</p>}
 
-          <button
-            type="button"
-            onClick={switchMode}
-          >
-            {isLogin
-              ? "Create one"
-              : "Log in"}
-          </button>
-        </div>
-      </section>
-    </main>
+        <button type="submit" className="button button-large" disabled={isSending}>
+          {isSending ? "One moment" : isLogin ? "Log in" : "Create account"}
+        </button>
+
+        <p className="auth-switch">
+          {isLogin ? "New to DayhomeFlow? " : "Already have an account? "}
+          <Link to={isLogin ? "/signup" : "/login"}>{isLogin ? "Create an account" : "Log in"}</Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }
 

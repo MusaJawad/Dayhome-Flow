@@ -1,210 +1,152 @@
-import axios from "axios";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
-import api from "../api/api";
-import type { InvoicePreview } from "../types";
+import api, { errorText } from "../api/api";
+import HoursSheet from "../components/HoursSheet";
+import type { SheetCell, SheetRow } from "../components/HoursSheet";
+import MonthNav from "../components/MonthNav";
+import { useToast } from "../components/toastContext";
+import { dateKey, formatMonth, isWeekend, todayKey } from "../lib/dates";
+import { useLoad } from "../lib/useLoad";
+import { monthParam, useMonth } from "../lib/useMonth";
+import type { InvoiceChildLine, InvoicePreview } from "../types";
 
-function getCurrentMonth() {
-  return new Date().getMonth() + 1;
+function toCell(value: string): SheetCell {
+  if (value === "x") return { value, kind: "blank", label: "not a contracted day" };
+  if (value === "a") return { value, kind: "absent", label: "absent" };
+  if (value === "0") return { value, kind: "gap", label: "missing a time" };
+  return { value, kind: "hours", label: `${value} hours` };
 }
 
-function getCurrentYear() {
-  return new Date().getFullYear();
+/** "November 3 and 4", or a count when a list would be too long to read. */
+function describeDays(monthName: string, days: number[]) {
+  if (days.length > 5) return `${days.length} weekdays`;
+  const list = new Intl.ListFormat("en-CA", { type: "conjunction" }).format(days.map(String));
+  return `${monthName.split(" ")[0]} ${list}`;
 }
 
 function InvoicePage() {
-  const [month, setMonth] = useState(getCurrentMonth());
-  const [year, setYear] = useState(getCurrentYear());
-  const [preview, setPreview] = useState<InvoicePreview | null>(null);
-  const [error, setError] = useState("");
+  const toast = useToast();
+  const { year, month, setMonth } = useMonth();
+  const [isDownloading, setIsDownloading] = useState(false);
+  const monthName = formatMonth(year, month);
 
-  async function loadPreview(event?: React.FormEvent) {
-    event?.preventDefault();
-    setError("");
+  const load = useCallback(
+    async () =>
+      (await api.get<InvoicePreview>("/Invoices/preview", { params: { year, month } })).data,
+    [year, month]
+  );
+  const { data, error, reload } = useLoad(load);
 
-    try {
-      const response = await api.get<InvoicePreview>("/Invoices/preview", {
-        params: {
-          year,
-          month,
-        },
-      });
+  const rows: SheetRow[] = (data?.children ?? []).map((child) => ({
+    id: child.childId,
+    name: child.childName,
+    cells: child.days.map((day) => toCell(day.value)),
+    total: child.totalHours
+  }));
 
-      setPreview(response.data);
-    } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        setError(err.response?.data?.message || "Failed to load invoice preview.");
-      } else {
-        setError("Failed to load invoice preview.");
+  const today = todayKey();
+  const daysWith = (child: InvoiceChildLine, value: string) =>
+    child.days
+      .filter(
+        ({ day, value: v }) =>
+          v === value &&
+          dateKey(year, month, day) <= today &&
+          (value === "0" || !isWeekend(year, month, day))
+      )
+      .map(({ day }) => day);
+
+  const checks = (data?.children ?? []).flatMap((child) => {
+    const missing = daysWith(child, "0");
+    const empty = daysWith(child, "x");
+    return [
+      missing.length > 0 && {
+        key: `${child.childId}-0`,
+        urgent: true,
+        name: child.childName,
+        text: `is missing a drop-off or pick-up time on ${describeDays(monthName, missing)}. No hours will be counted.`
+      },
+      empty.length > 0 && {
+        key: `${child.childId}-x`,
+        urgent: false,
+        name: child.childName,
+        text: `has nothing recorded on ${describeDays(monthName, empty)}. The form will show x there, meaning not a contracted day.`
       }
-    }
-  }
+    ].filter((check) => check !== false);
+  });
+  checks.sort((a, b) => Number(b.urgent) - Number(a.urgent));
 
-  async function exportExcel() {
-    setError("");
-
+  const download = async () => {
+    setIsDownloading(true);
     try {
-      const response = await api.get("/Invoices/export/excel", {
-        params: {
-          year,
-          month,
-        },
-        responseType: "blob",
+      const response = await api.get<Blob>("/Invoices/export/excel", {
+        params: { year, month },
+        responseType: "blob"
       });
-
-      const blob = new Blob([response.data]);
-      const url = window.URL.createObjectURL(blob);
-
+      const url = URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `DayhomeFlow-Invoice-${year}-${String(month).padStart(2, "0")}.xlsx`;
-
-      document.body.appendChild(link);
+      link.download = `DayhomeFlow-Invoice-${monthParam(year, month)}.xlsx`;
       link.click();
-      link.remove();
-
-      window.URL.revokeObjectURL(url);
-    } catch {
-      setError("Failed to export Excel file.");
+      URL.revokeObjectURL(url);
+      toast(`${monthName} invoice downloaded`);
+    } catch (err) {
+      toast(errorText(err, "Couldn't create the invoice. Try again."), "error");
+    } finally {
+      setIsDownloading(false);
     }
-  }
-
-  const dayNumbers = preview
-    ? Array.from({ length: preview.daysInMonth }, (_, index) => index + 1)
-    : [];
+  };
 
   return (
-    <main className="dashboard-page">
-      <header className="dashboard-header">
+    <>
+      <header className="page-head">
         <div>
-          <p className="eyebrow">DayhomeFlow</p>
-          <h1>Invoice Preview</h1>
-          <p className="muted">
-            Generate a monthly attendance and hours invoice from saved records.
-          </p>
+          <h1>Invoice</h1>
+          <p>Check the month, then download it on the agency's Excel form.</p>
         </div>
-
-        <div className="header-actions">
-          <Link className="link-button" to="/attendance">
-            Attendance
-          </Link>
-
-          <Link className="secondary-link-button" to="/dashboard">
-            Dashboard
-          </Link>
-        </div>
+        <MonthNav year={year} month={month} onChange={setMonth} />
       </header>
 
-      <section className="panel">
-        <form onSubmit={loadPreview} className="invoice-controls">
-          <label>
-            Month
-            <select
-              value={month}
-              onChange={(event) => setMonth(Number(event.target.value))}
-            >
-              <option value={1}>January</option>
-              <option value={2}>February</option>
-              <option value={3}>March</option>
-              <option value={4}>April</option>
-              <option value={5}>May</option>
-              <option value={6}>June</option>
-              <option value={7}>July</option>
-              <option value={8}>August</option>
-              <option value={9}>September</option>
-              <option value={10}>October</option>
-              <option value={11}>November</option>
-              <option value={12}>December</option>
-            </select>
-          </label>
+      {error && <p className="load-error" role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>}
+      {!data && !error && <p className="loading">Loading the invoice</p>}
 
-          <label>
-            Year
-            <input
-              value={year}
-              onChange={(event) => setYear(Number(event.target.value))}
-              type="number"
-              min="2000"
-              max="2100"
-            />
-          </label>
+      {data && rows.length === 0 && (
+        <div className="empty">
+          <h2>Nothing to invoice yet</h2>
+          <p>Add the children in your care and mark their days first.</p>
+          <Link className="button" to="/children?add=1">Add a child</Link>
+        </div>
+      )}
 
-          <button type="submit">Generate preview</button>
-
-          <button type="button" onClick={exportExcel}>
-            Export Excel
-          </button>
-        </form>
-
-        {error && <p className="error">{error}</p>}
-      </section>
-
-      {preview && (
-        <section className="panel invoice-panel">
-          <div className="invoice-title-row">
-            <div>
-              <h2>
-                Invoice Preview — {preview.month}/{preview.year}
-              </h2>
-              <p className="muted">
-                x = no record, a = absent, 0 = present without times
+      {rows.length > 0 && (
+        <>
+          <section className="checks">
+            <div className="checks-body">
+              <h2>{checks.length > 0 ? "Check before you send" : "Every weekday is accounted for"}</h2>
+              {checks.length > 0 && (
+                <ul>
+                  {checks.map((check) => (
+                    <li key={check.key} className={check.urgent ? "is-urgent" : undefined}>
+                      <strong>{check.name}</strong> {check.text}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p>
+                Fees and deductions are left blank on the form.
+                {checks.length > 0 && (
+                  <> <Link to={`/attendance?month=${monthParam(year, month)}`}>Fix days in Attendance</Link></>
+                )}
               </p>
             </div>
-          </div>
+            <button type="button" className="button button-large" disabled={isDownloading} onClick={download}>
+              {isDownloading ? "Creating the file" : "Download Excel invoice"}
+            </button>
+          </section>
 
-          <div className="invoice-table-wrapper">
-            <table className="invoice-table">
-              <thead>
-                <tr>
-                  <th className="sticky-col">Child</th>
-
-                  {dayNumbers.map((day) => (
-                    <th key={day}>{day}</th>
-                  ))}
-
-                  <th>Total Hours</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {preview.children.length === 0 ? (
-                  <tr>
-                    <td colSpan={preview.daysInMonth + 2}>
-                      No active children found.
-                    </td>
-                  </tr>
-                ) : (
-                  preview.children.map((child) => (
-                    <tr key={child.childId}>
-                      <td className="sticky-col child-name-cell">
-                        {child.childName}
-                      </td>
-
-                      {child.days.map((day) => (
-                        <td
-                          key={day.day}
-                          className={
-                            day.value.toLowerCase() === "x"
-                              ? "cell-x"
-                              : day.value.toLowerCase() === "a"
-                              ? "cell-a"
-                              : "cell-present"
-                          }
-                        >
-                          {day.value}
-                        </td>
-                      ))}
-
-                      <td className="strong-cell">{child.totalHours}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+          <HoursSheet year={year} month={month} rows={rows} />
+        </>
       )}
-    </main>
+    </>
   );
 }
 

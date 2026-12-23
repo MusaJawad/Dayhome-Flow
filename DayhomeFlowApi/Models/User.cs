@@ -13,6 +13,8 @@ public class User
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
+    public DateTime? PasswordChangedAt { get; set; }
+
     public ProviderProfile? ProviderProfile { get; set; }
 
     public List<Child> Children { get; set; } = new();
