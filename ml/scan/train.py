@@ -1,5 +1,6 @@
 """Trains the reader. Start it with run.py, which gets the practice material first."""
 import copy
+import math
 import os
 import queue
 import signal
@@ -138,12 +139,18 @@ def rate_at(step, steps, top):
     warm = min(1000, steps // 20)
     if step < warm:
         return top * (step + 1) / warm
-    return top * (0.01 + 0.99 * 0.5 * (1 + np.cos(np.pi * (step - warm) / max(1, steps - warm))))
+    return top * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * (step - warm) / max(1, steps - warm))))
 
 
 def save(path, **what):
     torch.save(what, f"{path}.tmp")
     os.replace(f"{path}.tmp", path)  # So a power cut can't leave half a file.
+
+
+def open_saved(path):
+    """Opens saved progress. Early versions kept the learning rate as a NumPy number, which PyTorch refuses unless it's allowed by name."""
+    with torch.serialization.safe_globals([np._core.multiarray.scalar, np.dtype, np.dtypes.Float64DType]):
+        return torch.load(path, map_location="cpu", weights_only=True)
 
 
 def clock(seconds):
@@ -152,7 +159,7 @@ def clock(seconds):
 
 def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_size=120_000, check_every=1000, rate=1e-3):
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    saved = torch.load(LAST, map_location="cpu", weights_only=True) if LAST.exists() and not fresh else None
+    saved = open_saved(LAST) if LAST.exists() and not fresh else None
     if saved and saved["step"] >= saved["steps"] and (steps is None or steps <= saved["step"]):
         print(f"Training already finished. Use --steps {saved['steps'] * 2} to train longer, or --fresh to start over.")
         return
