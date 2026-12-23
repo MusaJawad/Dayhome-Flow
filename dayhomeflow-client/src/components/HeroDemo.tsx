@@ -69,6 +69,12 @@ function HeroDemo() {
     setStatuses(start);
   };
 
+  const play = () => {
+    setStatuses(start);
+    setStep(0);
+    setIsAuto(true);
+  };
+
   /** Marks the button the demo is about to tap. */
   const pressed = (child: number, kind: "absent" | "in" | "out") => {
     const next = script[step];
@@ -101,7 +107,10 @@ function HeroDemo() {
           {isAuto ? (
             <button type="button" onClick={takeOver}>Pause</button>
           ) : (
-            <button type="button" onClick={reset}>Start over</button>
+            <div>
+              <button type="button" onClick={play}>Play</button>
+              <button type="button" onClick={reset}>Reset</button>
+            </div>
           )}
         </header>
         <ul>
