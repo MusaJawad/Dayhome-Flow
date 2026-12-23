@@ -52,14 +52,24 @@ function LandingPage() {
               </Link>
             )}
 
-            <a className="outline-button large-button" href="#features">
+            {/* A plain #features link would be treated as a route by HashRouter. */}
+            <a
+              className="outline-button large-button"
+              href="#features"
+              onClick={(event) => {
+                event.preventDefault();
+                document
+                  .getElementById("features")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
               View features
             </a>
           </div>
 
           <p className="privacy-note">
-            Built for dayhome workflows. Use demo data while testing before
-            entering real childcare information.
+            Built around how Calgary dayhomes work. Each account only sees its
+            own records.
           </p>
         </div>
 

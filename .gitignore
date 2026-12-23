@@ -20,3 +20,9 @@ DayhomeFlowApi/appsettings.Development.json
 .vscode/
 .DS_Store
 Thumbs.db
+# Secrets and private keys
+.env
+.env.*
+!.env.example
+*.pfx
+*.pem

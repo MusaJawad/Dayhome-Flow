@@ -157,7 +157,7 @@ function AuthPage() {
                   id="providerName"
                   type="text"
                   autoComplete="name"
-                  placeholder="Musa Jawad"
+                  placeholder="Your full name"
                   value={providerName}
                   onChange={(event) =>
                     setProviderName(event.target.value)

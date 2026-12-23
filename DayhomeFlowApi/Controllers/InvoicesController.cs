@@ -15,12 +15,14 @@ namespace DayhomeFlowApi.Controllers;
 public class InvoicesController : ControllerBase
 {
     private const int FirstChildRow = 7;
-    private const int LastChildRow = 31;
+    private const int LastChildRow = 19; // Row 20 is a spacer; "Adjustments" starts on row 21
+    private const int ChildrenPerPage = LastChildRow - FirstChildRow + 1;
     private const int FirstDayColumn = 3; // C
+    private const int LastDayColumn = 33; // AG
     private const int TotalHoursColumn = 34; // AH
     private const int ContractFeeColumn = 35; // AI
     private const int ParentNameStartRow = 34;
-    private const int ParentNameMaxRows = 12;
+    private const int ParentNameMaxRows = ChildrenPerPage;
 
     private readonly DayhomeFlowContext _context;
     private readonly IWebHostEnvironment _environment;
@@ -84,8 +86,28 @@ public class InvoicesController : ControllerBase
         ClearMainInvoiceRows(worksheet);
         ClearParentNameRows(worksheet);
         ClearMoneyCells(worksheet);
-        FillChildRows(worksheet, preview);
-        FillParentNames(worksheet, preview);
+
+        // The form holds 13 children, so extra children go on copies of the form.
+        var childPages = preview.Children.Chunk(ChildrenPerPage).ToList();
+        var worksheets = new List<IXLWorksheet> { worksheet };
+
+        if (childPages.Count > 1)
+        {
+            // ClosedXML cannot copy the template's one color scale. It is on the
+            // "NAME:" label, where it has no visible effect.
+            worksheet.ConditionalFormats.RemoveAll();
+        }
+
+        for (var page = 2; page <= childPages.Count; page++)
+        {
+            worksheets.Add(worksheet.CopyTo($"Educator Invoice - v3 ({page})"));
+        }
+
+        for (var page = 0; page < childPages.Count; page++)
+        {
+            FillChildRows(worksheets[page], childPages[page]);
+            FillParentNames(worksheets[page], childPages[page]);
+        }
 
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
@@ -249,17 +271,12 @@ public class InvoicesController : ControllerBase
         worksheet.Cell("N3").Value = SanitizeExcelText(providerProfile?.Phone);
     }
 
-    private static void FillChildRows(IXLWorksheet worksheet, InvoicePreviewDto preview)
+    private static void FillChildRows(IXLWorksheet worksheet, IEnumerable<InvoiceChildLineDto> children)
     {
         var row = FirstChildRow;
 
-        foreach (var child in preview.Children)
+        foreach (var child in children)
         {
-            if (row > LastChildRow)
-            {
-                break;
-            }
-
             worksheet.Cell(row, 1).Value = SanitizeExcelText(child.ChildName);
 
             foreach (var day in child.Days)
@@ -275,9 +292,9 @@ public class InvoicesController : ControllerBase
         }
     }
 
-    private static void FillParentNames(IXLWorksheet worksheet, InvoicePreviewDto preview)
+    private static void FillParentNames(IXLWorksheet worksheet, IEnumerable<InvoiceChildLineDto> children)
     {
-        var parentNames = preview.Children
+        var parentNames = children
             .Select(c => c.ParentName)
             .Where(name => !string.IsNullOrWhiteSpace(name))
             .Select(name => name!.Trim())
@@ -297,10 +314,13 @@ public class InvoicesController : ControllerBase
         {
             worksheet.Cell(row, 1).Clear(XLClearOptions.Contents);
 
-            for (var column = FirstDayColumn; column <= ContractFeeColumn; column++)
+            // Total Hours is left alone so unused rows keep the form's formulas.
+            for (var column = FirstDayColumn; column <= LastDayColumn; column++)
             {
                 worksheet.Cell(row, column).Clear(XLClearOptions.Contents);
             }
+
+            worksheet.Cell(row, ContractFeeColumn).Clear(XLClearOptions.Contents);
         }
     }
 
