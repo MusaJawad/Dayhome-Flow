@@ -109,7 +109,7 @@ function HeroDemo() {
           ) : (
             <div>
               <button type="button" onClick={play}>Play</button>
-              <button type="button" onClick={reset}>Start over</button>
+              <button type="button" onClick={reset}>Reset</button>
             </div>
           )}
         </header>
