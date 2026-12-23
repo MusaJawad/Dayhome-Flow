@@ -23,7 +23,11 @@ function HoursSheet({ year, month, rows, onPick }: Props) {
   useEffect(() => {
     const box = wrap.current;
     const column = box?.querySelector<HTMLElement>("th.is-today");
-    if (box && column) box.scrollLeft = column.offsetLeft - box.clientWidth * 0.7;
+    const total = box?.querySelector<HTMLElement>("thead .sheet-total");
+    if (box && column && total) {
+      // The totals column floats over the right edge, so stop just before it.
+      box.scrollLeft = column.offsetLeft + column.offsetWidth + total.offsetWidth - box.clientWidth;
+    }
   }, [year, month]);
 
   const columnClass = (day: number) =>

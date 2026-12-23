@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Status = { in?: string; out?: string; absent?: boolean };
 type DemoChild = { name: string; week: string[]; arrives: string; leaves: string; hours: number };
@@ -12,13 +12,75 @@ const kids: DemoChild[] = [
 ];
 
 const start: Status[] = [{ in: "7:30 am", out: "4:15 pm" }, { in: "7:45 am" }, {}, {}];
+
+// The demo plays these taps by itself until someone takes over.
+type Step = { child: number; status: Status };
+const script: Step[] = [
+  { child: 2, status: { in: "8:15 am" } },
+  { child: 1, status: { in: "7:45 am", out: "4:45 pm" } },
+  { child: 3, status: { absent: true } },
+  { child: 2, status: { in: "8:15 am", out: "3:45 pm" } }
+];
+
+const prefersStill = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 const days = Array.from({ length: 12 }, (_, index) => index + 1);
 
 function HeroDemo() {
   const [statuses, setStatuses] = useState(start);
+  const [isAuto, setIsAuto] = useState(() => !prefersStill());
+  const [step, setStep] = useState(0);
+  const [isPressing, setIsPressing] = useState(false);
 
-  const update = (index: number, status: Status) =>
+  useEffect(() => {
+    if (!isAuto) return;
+
+    const next = script[step];
+    if (!next) {
+      const restart = window.setTimeout(() => {
+        setStatuses(start);
+        setStep(0);
+      }, 3200);
+      return () => window.clearTimeout(restart);
+    }
+
+    // Wait for the page to settle first, then keep an easy rhythm.
+    const wait = step === 0 ? 2600 : 1300;
+    const press = window.setTimeout(() => setIsPressing(true), wait - 450);
+    const act = window.setTimeout(() => {
+      setStatuses((all) => all.map((current, i) => (i === next.child ? next.status : current)));
+      setIsPressing(false);
+      setStep(step + 1);
+    }, wait);
+
+    return () => {
+      window.clearTimeout(press);
+      window.clearTimeout(act);
+    };
+  }, [isAuto, step]);
+
+  const takeOver = () => {
+    setIsAuto(false);
+    setIsPressing(false);
+  };
+
+  const reset = () => {
+    takeOver();
+    setStatuses(start);
+  };
+
+  /** Marks the button the demo is about to tap. */
+  const pressed = (child: number, kind: "absent" | "in" | "out") => {
+    const next = script[step];
+    if (!isAuto || !isPressing || next?.child !== child) return "";
+    const target = next.status.absent ? "absent" : next.status.out ? "out" : "in";
+    return target === kind ? " is-pressed" : "";
+  };
+
+  const update = (index: number, status: Status) => {
+    takeOver();
     setStatuses((all) => all.map((current, i) => (i === index ? status : current)));
+  };
 
   const cellFor = (index: number) => {
     const status = statuses[index];
@@ -36,7 +98,11 @@ function HeroDemo() {
       <section className="demo-app" aria-label="Try it: mark drop-offs and pick-ups">
         <header>
           <strong>Thursday, November 12</strong>
-          <button type="button" onClick={() => setStatuses(start)}>Start over</button>
+          {isAuto ? (
+            <button type="button" onClick={takeOver}>Pause</button>
+          ) : (
+            <button type="button" onClick={reset}>Start over</button>
+          )}
         </header>
         <ul>
           {kids.map((kid, index) => {
@@ -57,16 +123,16 @@ function HeroDemo() {
                 </div>
                 {!status.in && !status.absent && (
                   <>
-                    <button type="button" className="button-quiet" aria-label={`Mark ${kid.name} absent`} onClick={() => update(index, { absent: true })}>
+                    <button type="button" className={`button-quiet${pressed(index, "absent")}`} aria-label={`Mark ${kid.name} absent`} onClick={() => update(index, { absent: true })}>
                       Absent
                     </button>
-                    <button type="button" className="button" aria-label={`Drop off ${kid.name}`} onClick={() => update(index, { in: kid.arrives })}>
+                    <button type="button" className={`button${pressed(index, "in")}`} aria-label={`Drop off ${kid.name}`} onClick={() => update(index, { in: kid.arrives })}>
                       Drop off
                     </button>
                   </>
                 )}
                 {status.in && !status.out && (
-                  <button type="button" className="button button-navy" aria-label={`Pick up ${kid.name}`} onClick={() => update(index, { in: status.in, out: kid.leaves })}>
+                  <button type="button" className={`button button-navy${pressed(index, "out")}`} aria-label={`Pick up ${kid.name}`} onClick={() => update(index, { in: status.in, out: kid.leaves })}>
                     Pick up
                   </button>
                 )}
@@ -74,7 +140,7 @@ function HeroDemo() {
             );
           })}
         </ul>
-        <p>{isFinished ? "Everyone's marked, and the invoice is up to date." : "Go ahead, tap a button. Watch the 12th on the form."}</p>
+        <p>{isFinished ? "The invoice is up to date." : "Try it. Tap any button."}</p>
       </section>
 
       <section className="demo-sheet" aria-label="The invoice, filling in">
