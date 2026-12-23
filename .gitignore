@@ -35,7 +35,7 @@ ml/**/__pycache__/
 ml/**/*.pt
 ml/**/data/
 !ml/scan/cell-reader-1.pt
-ml/scan/.venv/
+ml/scan/.venv*/
 ml/scan/practice.png
 ml/scan/result.html
 dayhomeflow-client/public/models/cell-reader-local.onnx

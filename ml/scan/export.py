@@ -1,6 +1,6 @@
 """Turns a trained model into the format the website runs, and checks both give the same answers.
 
-    python export.py data/best.pt ../../dayhomeflow-client/public/models/cell-reader-2.onnx
+    python export.py data/best-large.pt ../../dayhomeflow-client/public/models/cell-reader-2.onnx
 """
 import sys
 import warnings

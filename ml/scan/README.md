@@ -16,16 +16,17 @@ photo -> find the table -> cut out each box -> CellReader -> rules for that colu
 
 ## Train it on your computer
 
-You need [Python](https://www.python.org/downloads/) 3.10 or newer, [Node.js](https://nodejs.org) and about 10 GB of free space. An NVIDIA
-graphics card makes it many times faster. In a terminal in this folder:
+You need [Python](https://www.python.org/downloads/) 3.11 or newer, [Node.js](https://nodejs.org) and about 20 GB of free space. A graphics
+card makes it many times faster: any recent NVIDIA card, or an AMD Radeon RX 7600 to 7900 or RX 9060 to 9070. In a terminal in this folder:
 
 ```
 python run.py train
 ```
 
-The first run installs everything into its own folder, picks the right build for your graphics card, and downloads 1.4 GB of
-handwriting. Stop any time with Ctrl+C and run the same command to carry on. It prints how long is left, and every 1,000 steps it
-tests itself on people it doesn't train on and keeps the best version in `data/best.pt`.
+The first run installs everything into its own folder, picks the right build for your graphics card, checks that the card gives
+the same answers as the processor, and downloads 1.4 GB of handwriting. AMD's build goes in `.dayhomeflow-amd` in your home
+folder. With a graphics card it trains the large model, otherwise the small one. Each keeps its own progress. Stop any time with Ctrl+C and run the same command to carry on. It prints how long is left, and every 1,000 steps it
+tests itself on people it doesn't train on and keeps the best version in `data/best-large.pt` or `data/best-small.pt`.
 
 ```
 python run.py test photo.jpg --names "Ava Smith, Noah Lee"    read a real photo and see what it saw in every box
@@ -33,7 +34,8 @@ python run.py score --sheets 40                               compare it with th
 python run.py use                                             try it in the website on this computer
 ```
 
-If the graphics card runs out of memory, add `--batch 128`. To train for longer, add `--steps 120000`.
+After a graphics driver update, or if the card wasn't picked up, run `python run.py setup`. If the card runs out of memory, add
+`--batch 128`. To train for longer, add `--steps 120000`.
 
 ## What it learns from
 
@@ -71,5 +73,5 @@ which git ignores. This repository is public, so real sheets must never be commi
 
 ## Ship a new version
 
-`python export.py data/best.pt OUT.onnx` makes the file to deploy. It can run in the browser as it does now, or on a server.
+`python export.py data/best-large.pt OUT.onnx` makes the file to deploy. It can run in the browser as it does now, or on a server.
 A server would mean photos leave the device, so the privacy policy would have to change first.
