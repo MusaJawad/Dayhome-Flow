@@ -26,3 +26,6 @@ Thumbs.db
 !.env.example
 *.pfx
 *.pem
+
+# Real attendance sheets must never be committed
+eval/scan/real/

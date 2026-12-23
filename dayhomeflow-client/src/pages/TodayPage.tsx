@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api/api";
 import DayDialog from "../components/DayDialog";
+import ScanLink from "../components/ScanLink";
 import { useToast } from "../components/toastContext";
 import { addDays, formatDay, formatTime, hoursBetween, isDateKey, nowTime, parseKey, todayKey } from "../lib/dates";
 import { useLoad } from "../lib/useLoad";
@@ -202,6 +203,7 @@ function TodayPage() {
       )}
 
       {data && data.children.length > 0 && <ul className="roster">{data.children.map(renderRow)}</ul>}
+      <ScanLink />
 
       {editing && (
         <DayDialog

@@ -4,6 +4,7 @@ import api from "../api/api";
 import DayDialog from "../components/DayDialog";
 import HoursSheet from "../components/HoursSheet";
 import type { SheetCell, SheetRow } from "../components/HoursSheet";
+import ScanLink from "../components/ScanLink";
 import MonthNav from "../components/MonthNav";
 import { dateKey, formatTime, hoursBetween, parseKey } from "../lib/dates";
 import { useLoad } from "../lib/useLoad";
@@ -67,6 +68,7 @@ function AttendancePage() {
         <div>
           <h1>Attendance</h1>
           <p>Choose any day to add or correct it.</p>
+          <ScanLink />
         </div>
         <MonthNav year={year} month={month} onChange={setMonth} />
       </header>

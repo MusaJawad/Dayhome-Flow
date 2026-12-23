@@ -1,0 +1,68 @@
+{
+ "year": 2026,
+ "month": 11,
+ "children": [
+  [
+   "Ayaan",
+   "Rahim"
+  ],
+  [
+   "Sophie",
+   "Tran"
+  ],
+  [
+   "Mateo",
+   "Silva"
+  ],
+  [
+   "Harper",
+   "Young"
+  ],
+  [
+   "Noah",
+   "Bird"
+  ]
+ ],
+ "entries": [
+  {
+   "name": "Ayaan",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "08:55",
+   "pick_up": "16:20",
+   "total_hours": ""
+  },
+  {
+   "name": "Sophie",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "07:55",
+   "pick_up": "17:35",
+   "total_hours": ""
+  },
+  {
+   "name": "Mateo",
+   "date": "2026-11-18",
+   "absent": true,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": ""
+  },
+  {
+   "name": "Harper",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "08:05",
+   "pick_up": "16:25",
+   "total_hours": ""
+  },
+  {
+   "name": "Noah",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "07:35",
+   "pick_up": "17:05",
+   "total_hours": ""
+  }
+ ]
+}

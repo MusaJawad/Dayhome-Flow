@@ -1,0 +1,796 @@
+{
+ "year": 2026,
+ "month": 11,
+ "children": [
+  [
+   "Ayaan",
+   "Rahim"
+  ],
+  [
+   "Sophie",
+   "Tran"
+  ],
+  [
+   "Mateo",
+   "Silva"
+  ],
+  [
+   "Harper",
+   "Young"
+  ],
+  [
+   "Noah",
+   "Bird"
+  ]
+ ],
+ "entries": [
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-03",
+   "absent": true,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": ""
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-04",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-05",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-06",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-09",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-10",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-11",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-12",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-13",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-16",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-17",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-19",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-20",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-23",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-24",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-25",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Ayaan R.",
+   "date": "2026-11-30",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-02",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-03",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-04",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-05",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-06",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-09",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-10",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-11",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-12",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-13",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-16",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-17",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-19",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-20",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-23",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-24",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-25",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-26",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-27",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Sophie T.",
+   "date": "2026-11-30",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-02",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-03",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-04",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-05",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-06",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-10",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-11",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-12",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-13",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-16",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-20",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-23",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-24",
+   "absent": true,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": ""
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-25",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-26",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-27",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Mateo S.",
+   "date": "2026-11-30",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-02",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-03",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-04",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-05",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-06",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-10",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-11",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-12",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-13",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-16",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-17",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-19",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-20",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-23",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-24",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-25",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-26",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-27",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Harper Y.",
+   "date": "2026-11-30",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-02",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-03",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-04",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-05",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-06",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-09",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-10",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-13",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-16",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-17",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-18",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-19",
+   "absent": true,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": ""
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-20",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-23",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-24",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-25",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "8.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-26",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "7.5"
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-27",
+   "absent": true,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": ""
+  },
+  {
+   "name": "Noah B.",
+   "date": "2026-11-30",
+   "absent": false,
+   "drop_off": "",
+   "pick_up": "",
+   "total_hours": "9"
+  }
+ ]
+}

@@ -54,3 +54,16 @@ export type ProviderProfile = {
   email?: string | null;
   phone?: string | null;
 };
+
+export type ScanRow = {
+  name: string;
+  childId?: number | null;
+  date?: string | null;
+  wasPresent: boolean;
+  dropOff?: string | null;
+  pickUp?: string | null;
+  hoursOnly?: number | null;
+  issues: string[];
+};
+
+export type ScanResult = { scanId: number; rows: ScanRow[] };

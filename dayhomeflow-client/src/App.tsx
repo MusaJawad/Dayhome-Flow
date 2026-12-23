@@ -9,6 +9,7 @@ import InvoicePage from "./pages/InvoicePage";
 import LandingPage from "./pages/LandingPage";
 import PrivacyPage from "./pages/PrivacyPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import ScanPage from "./pages/ScanPage";
 import SettingsPage from "./pages/SettingsPage";
 import TermsPage from "./pages/TermsPage";
 import TodayPage from "./pages/TodayPage";
@@ -30,6 +31,7 @@ function App() {
           <Route element={<AppShell />}>
             <Route path="/today" element={<TodayPage />} />
             <Route path="/attendance" element={<AttendancePage />} />
+            <Route path="/scan" element={<ScanPage />} />
             <Route path="/children" element={<ChildrenPage />} />
             <Route path="/invoices" element={<InvoicePage />} />
             <Route path="/settings" element={<SettingsPage />} />
