@@ -1,3 +1,6 @@
+using DayhomeFlowApi.Security;
+using DayhomeFlowApi.Services;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.OpenApi;
 using System.Text;
 using DayhomeFlowApi.Data;
@@ -39,17 +42,19 @@ if (string.Equals(databaseProvider, "Postgres", StringComparison.OrdinalIgnoreCa
 else
 {
     builder.Services.AddDbContext<DayhomeFlowContext>(options =>
-        options.UseSqlite(connectionString));
+        options
+            .UseSqlite(connectionString)
+            // Migrations target PostgreSQL, so SQLite always reports type differences.
+            // Do not generate migrations while DatabaseProvider is Sqlite.
+            .ConfigureWarnings(warnings =>
+                warnings.Ignore(RelationalEventId.PendingModelChangesWarning)));
 }
 
 var jwtKey = builder.Configuration["Jwt:Key"];
 var jwtIssuer = builder.Configuration["Jwt:Issuer"];
 var jwtAudience = builder.Configuration["Jwt:Audience"];
 
-if (string.IsNullOrWhiteSpace(jwtKey))
-{
-    throw new InvalidOperationException("JWT key is missing.");
-}
+JwtKeyValidator.Validate(jwtKey, builder.Environment.IsDevelopment());
 
 builder.Services.AddAuthentication(options =>
 {
@@ -66,8 +71,9 @@ builder.Services.AddAuthentication(options =>
         ValidateIssuerSigningKey = true,
         ValidIssuer = jwtIssuer,
         ValidAudience = jwtAudience,
-        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey!))
     };
+    options.Events = new JwtBearerEvents { OnTokenValidated = SessionValidator.ValidateAsync };
 });
 
 builder.Services.AddAuthorization();
@@ -104,14 +110,15 @@ builder.Services.AddRateLimiter(options =>
         }, cancellationToken);
     };
 
-    options.AddFixedWindowLimiter("auth", limiterOptions =>
-    {
-        limiterOptions.PermitLimit = 5;
-        limiterOptions.Window = TimeSpan.FromMinutes(1);
-        limiterOptions.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        limiterOptions.QueueLimit = 0;
-    });
+    // Each visitor gets their own allowance instead of sharing one across the site.
+    options.AddPolicy(AuthRateLimits.PolicyName, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            AuthRateLimits.GetClientKey(httpContext),
+            _ => AuthRateLimits.PerMinute(10)));
 });
+
+builder.Services.AddSingleton<LoginAttemptLimiter>();
+builder.Services.AddHttpClient<PasswordResetEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
 
 var app = builder.Build();
 
@@ -122,8 +129,11 @@ using (var scope = app.Services.CreateScope())
 }
 
 
-app.UseSwagger();
-app.UseSwaggerUI();
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
 
 app.UseHttpsRedirection();
 

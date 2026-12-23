@@ -4,6 +4,7 @@ using System.Text;
 using DayhomeFlowApi.Data;
 using DayhomeFlowApi.Dtos;
 using DayhomeFlowApi.Models;
+using DayhomeFlowApi.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -16,15 +17,20 @@ public class AuthController : ControllerBase
 {
     private readonly DayhomeFlowContext _context;
     private readonly IConfiguration _configuration;
+    private readonly LoginAttemptLimiter _loginAttemptLimiter;
 
-    public AuthController(DayhomeFlowContext context, IConfiguration configuration)
+    public AuthController(
+        DayhomeFlowContext context,
+        IConfiguration configuration,
+        LoginAttemptLimiter loginAttemptLimiter)
     {
         _context = context;
         _configuration = configuration;
+        _loginAttemptLimiter = loginAttemptLimiter;
     }
 
 
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(AuthRateLimits.PolicyName)]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponseDto>> Register(RegisterUserDto registerDto)
     {
@@ -68,10 +74,17 @@ public class AuthController : ControllerBase
         });
     }
 
-    [EnableRateLimiting("auth")]
+    [EnableRateLimiting(AuthRateLimits.PolicyName)]
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponseDto>> Login(LoginUserDto loginDto)
     {
+        if (!_loginAttemptLimiter.TryAcquire(loginDto.Email))
+        {
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new { message = "Too many login attempts. Please try again in a minute." });
+        }
+
         var user = await _context.Users
             .Include(u => u.ProviderProfile)
             .FirstOrDefaultAsync(u => u.Email.ToLower() == loginDto.Email.ToLower());
@@ -116,7 +129,11 @@ public class AuthController : ControllerBase
         var claims = new[]
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email)
+            new Claim(ClaimTypes.Email, user.Email),
+            new Claim(
+                JwtRegisteredClaimNames.Iat,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
+                ClaimValueTypes.Integer64)
         };
 
         var token = new JwtSecurityToken(
