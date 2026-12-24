@@ -108,14 +108,14 @@ function thinInk(page: Gray, ink: number): Gray {
  * Looks at several cutoffs and keeps the fullest grid, because a faint line missed in one could make
  * the sheet look like a different form.
  */
-export function findTable(photo: Gray, isUsable: (columns: number) => boolean): Table {
+export function findTable(photo: Gray, isUsable: (columns: number[]) => boolean): Table {
   const page = flatten(photo);
   let problem: unknown;
   let best: Table | null = null;
   for (const ink of INK_LEVELS) {
     try {
       const table = tableAt(page, ink);
-      if (table.rows.length > 2 && isUsable(table.columns.length - 1)) {
+      if (table.rows.length > 2 && isUsable(table.columns)) {
         const isFuller =
           !best ||
           table.columns.length > best.columns.length ||

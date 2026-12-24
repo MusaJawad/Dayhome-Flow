@@ -38,6 +38,16 @@ function findLayout(columns: number): Layout | null {
   return null;
 }
 
+/**
+ * On a monthly sheet, a missed names column leaves 29 or 30 boxes, which still looks like a month but
+ * puts every day one column out. The names column is always much wider than a day.
+ */
+function hasNames(columns: number[]): boolean {
+  const widths = columns.slice(1).map((x, i) => x - columns[i]);
+  const day = widths.slice(1).sort((a, b) => a - b)[Math.floor((widths.length - 1) / 2)];
+  return widths.length < 20 || widths[0] > day * 1.5;
+}
+
 /** Header rows sit at the top and are clearly shorter than the rows people write in. */
 function writingRows(rows: number[]): [number, number][] {
   const spans = rows.slice(1).map((y, i): [number, number] => [rows[i], y]);
@@ -49,7 +59,7 @@ function writingRows(rows: number[]): [number, number][] {
 }
 
 export async function readSheet(photo: Gray, children: KnownChild[], read: Reader): Promise<SheetReading> {
-  const table = findTable(photo, (columns) => findLayout(columns) !== null);
+  const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns));
   const layout = findLayout(table.columns.length - 1)!;
   table.image = darken(table.image);
 
