@@ -62,10 +62,13 @@ def time_text(rng):
     shown = hour if rng.random() < 0.06 else hour % 12 or 12
     text = f"{shown:02}" if rng.random() < 0.08 else f"{shown}"
     if rng.random() > 0.06:  # Otherwise, just the hour.
-        text += f"{rng.choice([':', '.', '', '-'], p=[0.84, 0.08, 0.07, 0.01])}{minute:02}"
+        text += f"{rng.choice([':', '.', '', '-'], p=[0.78, 0.08, 0.07, 0.07])}{minute:02}"
     if rng.random() < 0.4:
         ap = "am" if hour < 12 else "pm"
-        text += rng.choice([ap, f" {ap}", ap[0], ap.upper()], p=[0.5, 0.2, 0.1, 0.2])
+        text += rng.choice([ap, ap[0], f"{ap[0]}.m.", f"{ap[0]}.m"], p=[0.62, 0.12, 0.2, 0.06])
+        if rng.random() < 0.35:
+            text = text.replace("a", " a").replace("p", " p")
+        text = text.upper() if rng.random() < 0.35 else text
     return text
 
 
@@ -88,10 +91,10 @@ def name_text(rng):
 
 def sample_text(rng):
     r = rng.random()
-    if r < 0.56:
+    if r < 0.5:
         return time_text(rng)
     if r < 0.65:
-        value = int(rng.integers(2, 48)) / 4
+        value = int(rng.integers(2, 48)) / 4 if rng.random() < 0.8 else int(rng.integers(10, 600)) / 10
         return f"{value:g}" if rng.random() < 0.85 else f"{value:.2f}"
     if r < 0.73:
         text = str(rng.choice(ABSENT if rng.random() < 0.65 else OFF))
@@ -119,22 +122,31 @@ def real_number(w, rng):
             merged.append([a, b])
     if len(merged) != len(text):
         return ink, text
+    if rng.random() < 0.2:  # Hours, such as 8.5 or 10.25.
+        whole, part = int(rng.integers(1, 3)), int(rng.integers(1, 3))
+        start = int(rng.integers(0, len(text) - 1))
+        split, end = min(start + whole, len(text) - 1), min(start + whole + part, len(text))
+        if end > split and text[start] != "0":
+            return join_with(".", ink, merged, start, split, end, rng), f"{text[start:split]}.{text[split:end]}"
     runs = [(s, n) for n in (3, 4) for s in range(len(text) - n + 1)
             if 1 <= int(text[s:s + n - 2]) <= 12 and text[s] != "0" and int(text[s + n - 2:s + n]) < 60]
     if not runs:
         return ink, text
     start, n = runs[rng.integers(len(runs))]
     text, split = text[start:start + n], start + n - 2
-    left = ink[:, merged[start][0]:merged[split - 1][1]]
-    right = ink[:, merged[split][0]:merged[start + n - 1][1]]
     if rng.random() < 0.07:
-        gap = np.zeros((len(ink), max(0, merged[split][0] - merged[split - 1][1])), np.uint8)
-        return np.hstack([left, gap, right]), text
-    sep = ":" if rng.random() < 0.9 else "."
+        return ink[:, merged[start][0]:merged[start + n - 1][1]], text
+    sep = str(rng.choice([":", ".", "-"], p=[0.86, 0.08, 0.06]))
+    return join_with(sep, ink, merged, start, split, start + n, rng), text[:n - 2] + sep + text[n - 2:]
+
+
+def join_with(mark, ink, spans, start, split, end, rng):
+    """The digits from start to end, with a mark drawn in before split."""
+    left, right = ink[:, spans[start][0]:spans[split - 1][1]], ink[:, spans[split][0]:spans[end - 1][1]]
     body = np.flatnonzero(right.any(1))
-    dots = small_mark(sep, len(ink), int(body[-1]), max(20, int(body[-1] - body[0])), rng)
+    drawn = small_mark(mark, len(ink), int(body[-1]), max(20, int(body[-1] - body[0])), rng)
     space = [np.zeros((len(ink), int(rng.integers(0, 12))), np.uint8) for _ in range(2)]
-    return np.hstack([left, space[0], dots, space[1], right]), text[:n - 2] + sep + text[n - 2:]
+    return np.hstack([left, space[0], drawn, space[1], right])
 
 
 def small_mark(c, height, base, tall, rng):
@@ -149,6 +161,8 @@ def small_mark(c, height, base, tall, rng):
             continue
         x = wide // 2 + int(rng.integers(-1, 2))
         flick = (int(rng.integers(-3, 3)), int(rng.integers(0, 8 if c != "'" else 14)))
+        if c == "." and rng.random() < 0.2:  # A quick dot often comes out more like a comma.
+            flick = (-int(rng.integers(1, 8)), int(tall * rng.uniform(0.1, 0.28)))
         cv2.line(out, (x, y), (x + flick[0], y + flick[1]), 255, r)
     return out
 
@@ -324,10 +338,18 @@ def make_cell(rng, w, drawn=None):
     if rng.random() < 0.65:
         cell = cv2.GaussianBlur(cell, (0, 0), rng.uniform(0.3, 1.2))
     peak = np.percentile(cell[cell > 40], 90) if (cell > 40).any() else 255
-    cell *= rng.uniform(125, 235) / peak
+    noise = rng.uniform(1, 9)
+    if rng.random() < 0.3:  # Pencil: faint and grainy, then darkened by the app, which darkens the paper's grain too.
+        grain = rng.normal(0, 1, cell.shape).astype(np.float32)
+        grain = cv2.GaussianBlur(grain, (0, 0), rng.uniform(0.4, 1.1))
+        cell *= np.clip(1 + rng.uniform(0.1, 0.45) * grain / max(1e-3, grain.std()), 0.15, 1.6)
+        cell *= rng.uniform(85, 170) / peak
+        noise = rng.uniform(4, 16)
+    else:
+        cell *= rng.uniform(125, 235) / peak
     if rng.random() < 0.35:  # Ink that fades and skips.
         cell *= 1 - rng.uniform(0.1, 0.45) * np.abs(waves(*cell.shape, 9, rng))
-    cell += rng.normal(0, rng.uniform(1, 9), cell.shape)
+    cell += rng.normal(0, noise, cell.shape)
     gray = np.clip(250 - cell, 0, 255).astype(np.uint8)
     if rng.random() < 0.4:
         gray = cv2.imdecode(cv2.imencode(".jpg", gray, [cv2.IMWRITE_JPEG_QUALITY, int(rng.integers(45, 92))])[1], 0)

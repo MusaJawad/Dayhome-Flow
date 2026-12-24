@@ -7,7 +7,7 @@ const BRIDGE = 7;
 
 /**
  * Writing often runs over a ruled line. Each stroke belongs to the box holding most of it, so this
- * returns a function that cuts out boxes with their own overrun included and their neighbours' left out.
+ * gives back a way to cut out boxes with their own overrun included and their neighbours' left out.
  */
 export function ownStrokes({ image, columns }: Table, [top, bottom]: [number, number]) {
   const { width } = image;
@@ -47,10 +47,35 @@ export function ownStrokes({ image, columns }: Table, [top, bottom]: [number, nu
     if (!shares.has(id)) shares.set(id, new Array(columns.length - 1).fill(0));
     shares.get(id)![columnAt(i % width)]++;
   });
-  for (const [id, share] of shares) owner[id] = share.indexOf(Math.max(...share));
+  // Whose writing is it closest to? The end of "8.5" can lie mostly in the next box and still belong to the 8.
+  const gapTo = (id: number, column: number, before: boolean) => {
+    const a = blobs[id];
+    let gap = Infinity;
+    blobs.forEach((b, other) => {
+      if (other === 0 || owner[other] !== column || b.area < 6 || b.height > height * 0.7) return;
+      if (b.y > a.y + a.height || b.y + b.height < a.y) return;
+      gap = Math.min(gap, Math.max(0, before ? a.x - b.x - b.width : b.x - a.x - a.width));
+    });
+    return gap;
+  };
+  const contested = new Set<number>();
+  for (const [id, share] of shares) {
+    const most = share.indexOf(Math.max(...share));
+    owner[id] = most;
+    const parts = share.flatMap((n, c) => (n > 0 ? [c] : []));
+    if (parts.length !== 2 || blobs[id].width > height || parts[0] === 0) continue;
+    const [left, right] = [gapTo(id, parts[0], true), gapTo(id, parts[1], false)];
+    const close = height * 0.25;
+    if (left < close && right > left * 2) owner[id] = parts[0];
+    else if (right < close && left > right * 2) owner[id] = parts[1];
+    if (Math.min(share[parts[0]], share[parts[1]]) > blobs[id].area * 0.2) parts.forEach((c) => contested.add(c));
+  }
+
+  /** Whether a stroke was shared with the next box, so either could have been cut short. */
+  const isContested = (column: number) => contested.has(column);
 
   /** The boxes from column `from` up to column `to`. */
-  return (from: number, to: number): Gray => {
+  const cut = (from: number, to: number): Gray => {
     const isMine = (id: number) => owner[id] >= from && owner[id] < to;
     let [x0, x1] = [columns[from], columns[to]];
     for (const id of shares.keys()) {
@@ -68,4 +93,5 @@ export function ownStrokes({ image, columns }: Table, [top, bottom]: [number, nu
     }
     return cell;
   };
+  return { cut, isContested };
 }

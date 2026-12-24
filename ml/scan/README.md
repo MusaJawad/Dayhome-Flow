@@ -34,6 +34,9 @@ python run.py score --sheets 40                               compare it with th
 python run.py use                                             try it in the website on this computer
 ```
 
+When the practice cells have changed since your model was trained, `train` starts a second, shorter round from the model you
+have, at a gentler rate, and keeps the old one with "practice1" in its name. Use `--fresh` to start from nothing instead.
+
 After a graphics driver update, or if the card wasn't picked up, run `python run.py setup`. If the card runs out of memory, add
 `--batch 128`. To train for longer, add `--steps 120000`.
 
@@ -42,13 +45,23 @@ After a graphics driver update, or if the card wasn't picked up, run `python run
 - **98,800 real handwritten numbers** and 399,000 single letters from about 3,600 people: the forms in
   [NIST Special Database 19](https://www.nist.gov/srd/nist-special-database-19), which are in the public domain. `forms.py` finds the boxes on
   each form and reads the printed answer above them.
-- **Times and names** put together from one person's own letters, with different pens, slants, crossed sevens, tight boxes, blur and
-  faded ink (`synth.py`).
+- **Times and names** put together from one person's own letters, with different pens, slants, crossed sevens, tight boxes, blur,
+  faded ink and faint, grainy pencil (`synth.py`).
 - **Handwriting fonts** under open licences, for joined-up writing (`fonts.txt`).
 
 Run `python synth.py` inside the environment to save a picture of what the model is given.
 
 People are split into groups that never mix: 2,597 for training, 500 for picking the best version, and 500 for the final score.
+
+## Results of the large model
+
+Trained for 60,000 steps (3.5 hours) on a graphics card, scored on 500 people it has never seen. Read perfectly, against the
+model on the website: real numbers 87.3% (39.3%), times 88.5% (59.2%), names 72.7% (34.0%).
+
+Two pencil pages from the US National Archives (1910s weather records) are the only real documents tested so far. They are never
+trained on. With the boxes cut out by hand and faint writing darkened, it read 139 of 181 whole numbers, 6 of 15 clock times and
+1 of 88 numbers with a decimal point. That was before decimals and pencil were added to the practice cells. After a 12-minute
+second round with them: 144, 8 and 28. Whole made-up sheets stayed about level in that short run.
 
 ## Results of the model on the website
 

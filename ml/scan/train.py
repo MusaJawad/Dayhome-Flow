@@ -19,6 +19,7 @@ from model import SIZES
 from synth import Writers, from_font, from_letters, make_cell, make_many, name_text, time_text
 
 LONGEST = 28
+PRACTICE = 2  # Goes up when the practice cells change, because marks from different practice can't be compared.
 
 
 def file_for(kind, size):
@@ -40,7 +41,10 @@ def best_model():
     """The trained model with the best marks, whatever its size."""
     adopt_old_files()
     found = [path for size in SIZES if (path := file_for("best", size)).exists()]
-    return max(found, key=lambda path: sum(open_saved(path)["marks"].values()), default=None)
+    def quality(path):
+        saved = open_saved(path)
+        return saved.get("practice", 1), sum(saved["marks"].values())
+    return max(found, key=quality, default=None)
 
 
 def worker(seed, out, stop):
@@ -140,7 +144,10 @@ def exam(split, count, seed=7):
     def written(text_of):
         text = text_of(rng)
         return (from_letters if rng.random() < 0.7 else from_font)(text, w, rng), text
-    return {"numbers": fill(number), "times": fill(lambda: written(time_text)), "names": fill(lambda: written(name_text))}
+    def hours():
+        value = int(rng.integers(2, 48)) / 4
+        return f"{value:g}"
+    return {"numbers": fill(number), "hours": fill(lambda: written(lambda _: hours())), "times": fill(lambda: written(time_text)), "names": fill(lambda: written(name_text))}
 
 
 def grade(model, questions, device="cpu"):
@@ -205,6 +212,14 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
     size = size or ("large" if device == "cuda" else "small")
     last, best_file = file_for("last", size), file_for("best", size)
     saved = open_saved(last) if last.exists() and not fresh else None
+    old = saved and saved.get("practice", 1) < PRACTICE
+    if old:  # A model that learned from older practice keeps what it knows and does a second, gentler round.
+        start_from = open_saved(best_file if best_file.exists() else last)["model"]
+        for path in (last, best_file):
+            if path.exists():
+                os.replace(path, path.with_name(f"{path.stem}-practice{saved.get('practice', 1)}.pt"))
+        steps, rate = steps or (30_000 if device == "cuda" else 6_000), rate * 0.5
+        batch, saved = batch or saved["batch"], None
     if saved and saved["step"] >= saved["steps"] and (steps is None or steps <= saved["step"]):
         print(f"Training already finished. Use --steps {saved['steps'] * 2} to train longer, or --fresh to start over.")
         return
@@ -227,17 +242,29 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
         optimizer.load_state_dict(saved["optimizer"])
         scaler.load_state_dict(saved["scaler"]) if saved["scaler"] and scaler.is_enabled() else None
         step, best, spent = saved["step"], saved["best"], saved["spent"]
+        rate = saved.get("rate", rate)
         print(f"Carrying on from step {step:,}")
+    elif old:
+        model.load_state_dict(start_from)
+        average.load_state_dict(start_from)
+        print("Starting a second round from the model you already trained. The old one is kept, with \"practice\" in its name.")
 
     def keep():
-        save(last, size=size, steps=steps, batch=batch, step=step, best=best, spent=spent + time.time() - started, model=average.state_dict(),
+        save(last, practice=PRACTICE, rate=rate, size=size, steps=steps, batch=batch, step=step, best=best, spent=spent + time.time() - started, model=average.state_dict(),
              now=model.state_dict(), optimizer=optimizer.state_dict(), scaler=scaler.state_dict())
 
     print("Writing the first practice cells", flush=True)
     questions = exam("check", 1000)
+    started = time.time()
+    if old:
+        marks = grade(average, questions, device)
+        best = sum(marks.values()) / len(marks)
+        save(best_file, practice=PRACTICE, size=size, model={k: v.cpu() for k, v in average.state_dict().items()}, step=0, marks=marks)
+        print("  where it starts, new people: " + ", ".join(f"{k} {v:.1%}" for k, v in marks.items()), flush=True)
+        keep()
     pool = PracticePool(pool_size, workers, seed=step)
     loss_of = nn.CTCLoss(blank=BLANK, zero_infinity=True)
-    started, first, running = time.time(), step, None
+    first, running = step, None
     try:
         pool.wait_for(min(20_000, pool_size, steps * batch))
         started = time.time()
@@ -277,7 +304,7 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
                 note = ""
                 if overall > best:
                     best, note = overall, "  (best so far, saved)"
-                    save(best_file, size=size, model={k: v.cpu() for k, v in average.state_dict().items()}, step=step, marks=marks)
+                    save(best_file, practice=PRACTICE, size=size, model={k: v.cpu() for k, v in average.state_dict().items()}, step=step, marks=marks)
                 print("  read perfectly, new people: " + ", ".join(f"{k} {v:.1%}" for k, v in marks.items()) + note, flush=True)
                 keep()
     except KeyboardInterrupt:

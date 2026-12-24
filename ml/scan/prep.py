@@ -28,9 +28,13 @@ def prep_cell(gray, min_kept=0):
         x, y, cw, ch, area = stats[i]
         if area < max(4, h * w * 0.0004):
             continue  # Speck.
-        touches = x == 0 or y == 0 or x + cw == w or y + ch == h
         cx, cy = centers[i]
-        at_edge = cx < w * 0.07 or cx > w * 0.93 or cy < h * 0.12 or cy > h * 0.88
+        side = max(w * 0.07, h * 0.06)
+        rule = ch >= 3 * cw and cw <= max(3, h * 0.05) and area >= 0.75 * cw * ch
+        if rule and (cx < side or cx > w - side):
+            continue  # A piece of ruled line.
+        touches = x == 0 or y == 0 or x + cw == w or y + ch == h
+        at_edge = cx < side or cx > w - side or cy < h * 0.12 or cy > h * 0.88
         if touches and at_edge:
             continue  # Leftover line, or writing from the next cell.
         keep[i] = True

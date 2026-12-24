@@ -217,14 +217,14 @@ def score(sheets):
     questions = exam("test", 2000, seed=11)
     best = best_model()
     models = {"on the website": HERE / "cell-reader-1.pt", **({"yours": best} if best else {})}
-    print(f"{'':<18}{'real numbers':>14}{'times':>10}{'names':>10}{'names, from a list':>20}")
+    print(f"{'':<18}{'real numbers':>14}{'hours':>10}{'times':>10}{'names':>10}{'names, from a list':>20}")
     for name, path in models.items():
         model = load_model(path)[0].to(device)
         marks = grade(model, questions, device)
-        print(f"{name:<18}{marks['numbers']:>14.1%}{marks['times']:>10.1%}{marks['names']:>10.1%}{from_a_list(model, questions['names'], device):>20.1%}")
+        print(f"{name:<18}{marks['numbers']:>14.1%}{marks['hours']:>10.1%}{marks['times']:>10.1%}{marks['names']:>10.1%}{from_a_list(model, questions['names'], device):>20.1%}")
     print("\nThis counts only perfect readings, letter for letter. The app does better, because it knows what a time looks like.\n"
           "The last column is closer to real use: picking the right child from a list of 12, which the app also does.\n"
-          "Real numbers were written as you see them. Times and names are put together from real letters and fonts.")
+          "Real numbers were written as you see them. Hours, times and names are put together from real letters and fonts.")
     if sheets:
         npm_ready()
         from export import export

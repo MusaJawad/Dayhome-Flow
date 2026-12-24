@@ -1,5 +1,5 @@
 import { addDays, dateKey } from "../lib/dates";
-import { prepareCell } from "./cells";
+import { darken, prepareCell } from "./cells";
 import { isSure, readDropOff, readHours, readMark, readName, readPickUp } from "./decode";
 import type { Answer, KnownChild, Reading } from "./decode";
 import type { Gray } from "./image";
@@ -51,19 +51,21 @@ function writingRows(rows: number[]): [number, number][] {
 export async function readSheet(photo: Gray, children: KnownChild[], read: Reader): Promise<SheetReading> {
   const table = findTable(photo, (columns) => findLayout(columns) !== null);
   const layout = findLayout(table.columns.length - 1)!;
+  table.image = darken(table.image);
 
   // Collect every cell with writing in it, then read them together.
   const cells: Float32Array[] = [];
   const place = (cell: Float32Array | null) => (cell ? cells.push(cell) - 1 : -1);
   const width = layout.paired ? 2 : 1;
   const plan = writingRows(table.rows).map((row) => {
-    const cut = ownStrokes(table, row);
+    const { cut, isContested } = ownStrokes(table, row);
     const cell = (from: number, to: number) => place(prepareCell(cut(from, to)));
     return {
       name: cell(0, 1),
       days: Array.from({ length: layout.days }, (_, d) => {
         const from = 1 + d * width;
         return {
+          isShared: isContested(from) || (layout.paired && isContested(from + 1)),
           first: cell(from, from + 1),
           second: layout.paired ? cell(from + 1, from + 2) : -1,
           // "Absent" is often written right across both boxes.
@@ -91,7 +93,7 @@ export async function readSheet(photo: Gray, children: KnownChild[], read: Reade
         if (answer.value === "off") return;
         if (answer.value === "absent") entry.absent = true;
         else entry.totalHours = answer.value;
-        if (!isSure(answer, "hours")) entry.unclear.push("total_hours");
+        if (!isSure(answer, "hours") || box.isShared) entry.unclear.push("total_hours");
         entries.push(entry);
         return;
       }

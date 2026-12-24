@@ -249,16 +249,26 @@ function tableAt(photo: Gray, ink: number): Table {
   rows = rows.slice(firstRow, lastRow + 1);
 
   // Erase the lines, but only near where they belong, so tall strokes of handwriting survive.
+  // Pale stretches that weren't recognized as a line are filled in from the parts on either side.
   const erase = (lines: Gray, positions: number[], vertical: boolean) => {
-    const thick = dilate(lines, 1, !vertical);
+    const [count, length] = vertical ? [width, height] : [height, width];
+    const at = (j: number, k: number) => (vertical ? k * width + j : j * width + k);
     for (const p of positions) {
-      for (let d = -5; d <= 5; d++) {
-        const j = p + d;
-        if (j < 0 || j >= (vertical ? width : height)) continue;
-        for (let k = 0; k < (vertical ? height : width); k++) {
-          const i = vertical ? k * width + j : j * width + k;
-          if (thick.data[i]) flat.data[i] = 250;
+      const seen: { k: number; from: number; to: number }[] = [];
+      for (let k = 0; k < length; k++) {
+        let [from, to] = [Infinity, -Infinity];
+        for (let j = Math.max(0, p - 5); j <= Math.min(count - 1, p + 5); j++) {
+          if (lines.data[at(j, k)]) [from, to] = [Math.min(from, j), Math.max(to, j)];
         }
+        if (to >= from) seen.push({ k, from, to });
+      }
+      if (seen.length < length * 0.3) continue; // Too little of it shows to say where it runs.
+      let next = 0;
+      for (let k = 0; k < length; k++) {
+        while (next < seen.length - 1 && seen[next].k < k) next++;
+        const [a, b] = [seen[Math.max(0, next - 1)], seen[next]];
+        const near = Math.abs(a.k - k) < Math.abs(b.k - k) ? a : b;
+        for (let j = Math.max(0, near.from - 1); j <= Math.min(count - 1, near.to + 1); j++) flat.data[at(j, k)] = 250;
       }
     }
   };
