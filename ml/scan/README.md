@@ -56,13 +56,20 @@ People are split into groups that never mix: 2,597 for training, 500 for picking
 
 ## Results of the large model
 
-Trained for 60,000 steps (3.5 hours) on a graphics card, scored on 500 people it has never seen. Read perfectly, against the
-model on the website: real numbers 87.3% (39.3%), times 88.5% (59.2%), names 72.7% (34.0%).
+Trained for 60,000 steps, then a second round of 30,000 with pencil, dotted am/pm and decimals added. Read perfectly:
 
-Two pencil pages from the US National Archives (1910s weather records) are the only real documents tested so far. They are never
-trained on. With the boxes cut out by hand and faint writing darkened, it read 139 of 181 whole numbers, 6 of 15 clock times and
-1 of 88 numbers with a decimal point. That was before decimals and pencil were added to the practice cells. After a 12-minute
-second round with them: 144, 8 and 28. Whole made-up sheets stayed about level in that short run.
+| | On the website | First round | Second round |
+| --- | --- | --- | --- |
+| 500 unseen people, first test: numbers / times / names | 39 / 59 / 34% | 87 / 89 / 73% | 88 / 87 / 72% |
+| The same people, harder writing: numbers / times / names | 34 / 45 / 27% | 81 / 72 / 65% | 84 / 83 / 68% |
+| Two real pencil pages, boxes cut by hand: whole numbers | 91 of 181 | 139 of 181 | 154 of 181 |
+| The same pages: clock times | 0 of 15 | 6 of 15 | 8 of 15 |
+| Days on 80 made-up pen sheets | 81.9% | 90.4% | 89.6% |
+| Wrong days with no warning, of 2,396 | 13 | 6 | 8 |
+
+The second round reads real pencil better but whole made-up sheets no better, so more training on made-up writing has little left
+to give. The pages are 1910s weather records from the US National Archives and are never trained on. No real attendance sheet has
+been tested yet.
 
 ## Results of the model on the website
 
