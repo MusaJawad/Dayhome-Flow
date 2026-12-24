@@ -1,6 +1,6 @@
 """Finds the boxes on NIST's handwriting sample forms, and the numbers people were asked to write in them.
 
-About 3,600 people each filled in one form (NIST Special Database 19, public domain). Every form has
+About 3,600 people each filled in one form (NIST Special Database 19). Every form has
 28 boxes of numbers with the right answer printed above each one, which makes them ideal practice:
 real pens, real joined-up digits, real boxes.
 

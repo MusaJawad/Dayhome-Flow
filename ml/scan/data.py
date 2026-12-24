@@ -1,6 +1,6 @@
 """Downloads the practice material and packs it into a few fast files.
 
-Handwriting: NIST Special Database 19 (public domain), about 3,600 people. Fonts: see fonts.txt.
+Handwriting: NIST Special Database 19 (see README.md about its terms), about 3,600 people. Fonts: see fonts.txt.
 About 1.4 GB to download, once. Anything already finished is skipped, so it's safe to run again.
 """
 import json
