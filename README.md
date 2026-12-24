@@ -240,11 +240,7 @@ The API supports authentication, provider profile management, child-record CRUD 
 
 Current Roadmap
 
-Password-reset workflow
-
 Email verification or invite-based registration
-
-Account and data-deletion workflow
 
 Expanded automated API and frontend tests
 

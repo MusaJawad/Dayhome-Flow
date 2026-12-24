@@ -5,6 +5,7 @@ import type { Answer, KnownChild, Reading } from "./decode";
 import type { Gray } from "./image";
 import { ownStrokes } from "./spill";
 import { findTable, SheetError } from "./table";
+import type { Table } from "./table";
 
 /** What the model is asked to read. Returns one reading per cell, in the same order. */
 export type Reader = (cells: Float32Array[]) => Promise<Reading[]>;
@@ -13,6 +14,8 @@ export type SheetKind = "day" | "week" | "month";
 
 /** One child on one day. `day` counts from 0: the first day the sheet covers. */
 export type SheetEntry = {
+  /** Which written row it came from, counted from 0. */
+  row: number;
   name: string;
   /** False when the name was a guess, or isn't on the educator's list. */
   nameIsSure: boolean;
@@ -22,6 +25,15 @@ export type SheetEntry = {
   pickUp: string;
   totalHours: string;
   unclear: string[];
+};
+
+/** The work behind a reading, for showing how it was done. */
+export type SheetTrace = {
+  table: Table;
+  /** Top and bottom of each row people write in. */
+  rows: [number, number][];
+  /** Every box with writing in it, exactly as the model was given it. */
+  boxes: { row: number; column: number; ink: Float32Array; reading: Reading }[];
 };
 
 export type SheetReading = { kind: SheetKind; days: number; cells: number; entries: SheetEntry[] };
@@ -58,7 +70,12 @@ function writingRows(rows: number[]): [number, number][] {
   return spans.slice(start).filter(([a, b]) => b - a > typical * 0.5);
 }
 
-export async function readSheet(photo: Gray, children: KnownChild[], read: Reader): Promise<SheetReading> {
+export async function readSheet(
+  photo: Gray,
+  children: KnownChild[],
+  read: Reader,
+  onTrace?: (trace: SheetTrace) => void
+): Promise<SheetReading> {
   const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns));
   const layout = findLayout(table.columns.length - 1)!;
   table.image = darken(table.image);
@@ -67,7 +84,8 @@ export async function readSheet(photo: Gray, children: KnownChild[], read: Reade
   const cells: Float32Array[] = [];
   const place = (cell: Float32Array | null) => (cell ? cells.push(cell) - 1 : -1);
   const width = layout.paired ? 2 : 1;
-  const plan = writingRows(table.rows).map((row) => {
+  const rows = writingRows(table.rows);
+  const plan = rows.map((row) => {
     const { cut, isContested } = ownStrokes(table, row);
     const cell = (from: number, to: number) => place(prepareCell(cut(from, to)));
     return {
@@ -87,16 +105,25 @@ export async function readSheet(photo: Gray, children: KnownChild[], read: Reade
   if (cells.length === 0) throw new SheetError("No writing was found on this sheet.");
 
   const readings = await read(cells);
+  onTrace?.({
+    table,
+    rows,
+    boxes: plan.flatMap(({ name, days }, row) =>
+      [name, ...days.flatMap(({ first, second }) => (layout.paired ? [first, second] : [first]))].flatMap((cell, column) =>
+        cell < 0 ? [] : [{ row, column, ink: cells[cell], reading: readings[cell] }]
+      )
+    )
+  });
   const entries: SheetEntry[] = [];
 
-  for (const line of plan) {
+  for (const [row, line] of plan.entries()) {
     if (line.name < 0) continue; // An unused row.
     const name = readName(readings[line.name], children);
     const nameIsSure = name.confidence > 0.9;
 
     line.days.forEach((box, day) => {
       if (box.first < 0 && box.second < 0) return;
-      const entry: SheetEntry = { name: name.value, nameIsSure, day, absent: false, dropOff: "", pickUp: "", totalHours: "", unclear: [] };
+      const entry: SheetEntry = { row, name: name.value, nameIsSure, day, absent: false, dropOff: "", pickUp: "", totalHours: "", unclear: [] };
 
       if (!layout.paired) {
         const answer = readHours(readings[box.first]);

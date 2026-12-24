@@ -148,7 +148,7 @@ export function components(mask: Gray): { labels: Int32Array; blobs: Blob[] } {
 }
 
 /** Solves for the perspective transform that maps a rectangle onto four points in the photo. */
-function perspective(width: number, height: number, quad: Point[]): number[] {
+export function perspective(width: number, height: number, quad: Point[]): number[] {
   const from = [[0, 0], [width, 0], [width, height], [0, height]];
   const rows: number[][] = [];
   from.forEach(([x, y], i) => {

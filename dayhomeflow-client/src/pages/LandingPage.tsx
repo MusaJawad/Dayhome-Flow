@@ -2,13 +2,22 @@ import { Link } from "react-router-dom";
 import DemoVideo from "../components/DemoVideo";
 import HeroDemo from "../components/HeroDemo";
 import Logo from "../components/Logo";
-import { Clouds, HouseHill, Night, Sunrise } from "../components/Scenery";
+import ScanDemo from "../components/scan-demo/ScanDemo";
+import { Clouds, HouseHill, Night, Sunrise, Sunset } from "../components/Scenery";
 import { getToken } from "../lib/session";
 
 const questions = [
   {
     q: "Which agencies does it work with?",
     a: "The Excel download matches the Calgary & Region Family Day Home Agency invoice (v3, April 2025). DayhomeFlow is independent and isn't run by any agency."
+  },
+  {
+    q: "How well does it read handwriting?",
+    a: "Neat pen on a ruled sheet works best. It asks when it isn't sure, but it can still misread a time, so check against the paper. Nothing is saved until you say so."
+  },
+  {
+    q: "Where do my photos go?",
+    a: "Nowhere. Your phone, tablet or computer reads the sheet itself, and the photo is never uploaded."
   },
   {
     q: "Does it fill in fees?",
@@ -37,6 +46,7 @@ function LandingPage() {
         <Link to="/" aria-label="DayhomeFlow home"><Logo /></Link>
         <nav aria-label="Main">
           <a href="#see">See it work</a>
+          <a href="#paper">Paper scanner</a>
           <a href="#questions">Questions</a>
         </nav>
         <div className="topbar-actions">
@@ -78,6 +88,13 @@ function LandingPage() {
               <DemoVideo name="fix" width={390} height={844} label="The Invoice page flags a missing pick-up time, and it is added in a few taps" />
             </div>
           </div>
+        </section>
+
+        <section className="dusk" id="paper">
+          <Sunset />
+          <h2>Still on paper? Take a photo</h2>
+          <p className="dusk-copy">We trained our own AI to read sign-in sheets. This is the real one. Write on the sheet and watch it work.</p>
+          <ScanDemo signUpTo={isLoggedIn ? "/scan" : "/signup"} />
         </section>
 
         <section className="evening">
