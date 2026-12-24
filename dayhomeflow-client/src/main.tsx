@@ -5,6 +5,7 @@ import "@fontsource-variable/gabarito";
 import "@fontsource-variable/onest";
 import "./styles/base.css";
 import "./styles/landing.css";
+import "./styles/scan-demo.css";
 import "./styles/app.css";
 import App from "./App";
 

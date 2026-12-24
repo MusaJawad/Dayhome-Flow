@@ -1,7 +1,13 @@
 import { components, dilate, erode, flatten, keepRuns, makeGray, threshold, warp } from "./image";
 import type { Gray, Point } from "./image";
 
-export type Table = { image: Gray; columns: number[]; rows: number[] };
+export type Table = {
+  image: Gray;
+  columns: number[];
+  rows: number[];
+  /** Where the corners of `image` sit in the photo, clockwise from the top left. */
+  corners: Point[];
+};
 
 /** Thrown with a sentence we can show. */
 export class SheetError extends Error {}
@@ -34,10 +40,15 @@ function findTilt(mask: Gray): number {
   return best(rough - 1, rough + 1, 0.2);
 }
 
-function turn(src: Gray, degrees: number): Gray {
+/** Where a point in the straightened photo came from in the original. */
+function beforeTurn({ width, height }: Gray, degrees: number, { x, y }: Point): Point {
   const a = (degrees * Math.PI) / 180;
-  const [c, s, cx, cy] = [Math.cos(a), Math.sin(a), src.width / 2, src.height / 2];
-  const at = (x: number, y: number): Point => ({ x: cx + (x - cx) * c - (y - cy) * s, y: cy + (x - cx) * s + (y - cy) * c });
+  const [c, s, cx, cy] = [Math.cos(a), Math.sin(a), width / 2, height / 2];
+  return { x: cx + (x - cx) * c - (y - cy) * s, y: cy + (x - cx) * s + (y - cy) * c };
+}
+
+function turn(src: Gray, degrees: number): Gray {
+  const at = (x: number, y: number) => beforeTurn(src, degrees, { x, y });
   return warp(src, [at(0, 0), at(src.width, 0), at(src.width, src.height), at(0, src.height)], src.width, src.height);
 }
 
@@ -169,7 +180,8 @@ function trimOutline(edges: number[], across: number[], hasInk: (along: number, 
 function tableAt(photo: Gray, ink: number): Table {
   let page = photo;
   const tilt = findTilt(thinInk(page, ink));
-  if (Math.abs(tilt) > 0.3) page = turn(page, tilt);
+  const isTilted = Math.abs(tilt) > 0.3;
+  if (isTilted) page = turn(page, tilt);
 
   const long = Math.max(page.width, page.height);
   const run = Math.round(long / 38);
@@ -275,5 +287,6 @@ function tableAt(photo: Gray, ink: number): Table {
   erase(flatDown, columns, true);
   erase(flatAcross, rows, false);
 
-  return { image: flat, columns, rows };
+  const found = isTilted ? quad.map((point) => beforeTurn(photo, tilt, point)) : quad;
+  return { image: flat, columns, rows, corners: found };
 }

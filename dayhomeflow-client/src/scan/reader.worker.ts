@@ -4,11 +4,11 @@ import { CELL_HEIGHT, CELL_WIDTH, usedWidth } from "./cells";
 import type { KnownChild, Reading } from "./decode";
 import { toGray } from "./image";
 import { readSheet } from "./sheet";
-import type { SheetReading } from "./sheet";
+import type { SheetReading, SheetTrace } from "./sheet";
 import { SheetError } from "./table";
 
-export type ScanRequest = { photo: Blob; children: KnownChild[]; modelUrl: string };
-export type ScanReply = { reading: SheetReading } | { error: string };
+export type ScanRequest = { photo: Blob; children: KnownChild[]; modelUrl: string; wantsTrace?: boolean };
+export type ScanReply = { reading: SheetReading; trace?: SheetTrace } | { error: string };
 
 const LONGEST_EDGE = 2200;
 const BATCH = 16;
@@ -57,14 +57,25 @@ async function runModel(session: ort.InferenceSession, cells: Float32Array[]): P
   return out;
 }
 
+let opened: { url: string; session: Promise<ort.InferenceSession> } | undefined;
+
+/** Keeps the model open, so a second photo doesn't wait for it again. */
+function openModel(url: string) {
+  if (opened?.url !== url) opened = { url, session: ort.InferenceSession.create(url, { executionProviders: ["wasm"] }) };
+  opened.session.catch(() => (opened = undefined));
+  return opened.session;
+}
+
 self.onmessage = async ({ data }: MessageEvent<ScanRequest>) => {
   let reply: ScanReply;
   try {
     const [image, session] = await Promise.all([
       open(data.photo),
-      ort.InferenceSession.create(data.modelUrl, { executionProviders: ["wasm"] })
+      openModel(data.modelUrl)
     ]);
-    reply = { reading: await readSheet(toGray(image), data.children, (cells) => runModel(session, cells)) };
+    let trace: SheetTrace | undefined;
+    const keep = data.wantsTrace ? (work: SheetTrace) => void (trace = work) : undefined;
+    reply = { reading: await readSheet(toGray(image), data.children, (cells) => runModel(session, cells), keep), trace };
   } catch (error) {
     if (!(error instanceof SheetError)) console.error(error);
     reply = {

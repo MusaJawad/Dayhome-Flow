@@ -101,7 +101,7 @@
 .clip-toggle svg { width: 1.1rem; fill: currentColor; }
 
 /* Midday */
-.midday { display: flex; justify-content: center; gap: clamp(3rem, 12vw, 13rem); padding: 6rem var(--gutter) 15rem; background: linear-gradient(var(--canola) 0, #ffe28a 5rem, #bfe6f7 17rem, #7cc6ee); }
+.midday { display: flex; justify-content: center; gap: clamp(3rem, 12vw, 13rem); padding: 6rem var(--gutter) 8.5rem; background: linear-gradient(var(--canola) 0, #ffe28a 5rem, #bfe6f7 17rem, #7cc6ee); }
 .moment { display: flex; flex: 0 1 25rem; flex-direction: column; align-items: center; gap: 2.5rem; }
 .moment h2 { max-width: 8em; }
 .moment-late { padding-top: 9rem; }
@@ -176,7 +176,7 @@
   .demo-app { padding-inline: 1rem; }
   .demo-sheet { padding: 1.1rem 0.75rem 1.25rem; }
   .demo-sheet .is-early { display: none; }
-  .midday { flex-direction: column; align-items: center; gap: 8rem; padding: 5rem var(--gutter) 15.5rem; }
+  .midday { flex-direction: column; align-items: center; gap: 8rem; padding: 5rem var(--gutter) 8.5rem; }
   .moment { flex-basis: auto; gap: 2rem; }
   .moment-late { padding-top: 0; }
   .evening { gap: 2.25rem; padding-top: 8rem; }

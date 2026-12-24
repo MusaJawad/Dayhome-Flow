@@ -7,18 +7,21 @@ const index = new Map([...CHARS].map((c, i) => [c, i + 1]));
 
 export type Reading = { logs: Float32Array; steps: number };
 
-/** The likeliest letters, with no rules applied. */
-export function plainText({ logs, steps }: Reading): string {
-  let out = "";
+/** The likeliest letters and where each one was seen, counted in steps from the left. */
+export function letterSpots({ logs, steps }: Reading): { letter: string; step: number }[] {
+  const out: { letter: string; step: number }[] = [];
   let last = 0;
   for (let t = 0; t < steps; t++) {
     let best = 0;
     for (let c = 1; c < SIZE; c++) if (logs[t * SIZE + c] > logs[t * SIZE + best]) best = c;
-    if (best !== last && best !== 0) out += CHARS[best - 1];
+    if (best !== last && best !== 0) out.push({ letter: CHARS[best - 1], step: t });
     last = best;
   }
-  return out.trim();
+  return out;
 }
+
+/** The likeliest letters, with no rules applied. */
+export const plainText = (reading: Reading) => letterSpots(reading).map(({ letter }) => letter).join("").trim();
 
 const addLogs = (a: number, b: number) => {
   if (a < b) [a, b] = [b, a];

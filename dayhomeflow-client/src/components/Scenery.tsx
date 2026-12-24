@@ -50,6 +50,25 @@ export function Clouds() {
   );
 }
 
+export function Sunset() {
+  return (
+    <div className="scene" aria-hidden="true">
+      <div className="low-sun" />
+      <svg className="layer stubble" viewBox="0 0 1440 320" preserveAspectRatio="none">
+        <path className="far" d="M0 320V70c260-44 500-34 760 6s460 26 680-26v270z" />
+        <path className="near" d="M0 320V170c300-40 560-10 800 10s440 0 640-40v180z" />
+      </svg>
+      {["one", "two", "three"].map((name) => (
+        <svg key={name} className={`bale bale-${name}`} viewBox="0 0 120 100">
+          <path fill="#e9a72c" d="M40 4h42c20 0 34 20 34 46S102 96 82 96H40z" />
+          <ellipse cx="40" cy="50" rx="34" ry="46" fill="#ffcb2e" />
+          <path fill="none" stroke="#c9861a" strokeWidth="4" strokeLinecap="round" d="M40 50c4-8 12 0 8 10s-20 8-22-8 10-32 24-26 20 26 14 42" />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
 export function Night() {
   return (
     <div className="scene" aria-hidden="true">
