@@ -96,6 +96,8 @@ class Lexicon {
 
 export type Answer = {
   value: string;
+  /** What the letters say, with no rules applied. */
+  text: string;
   /** Share of belief in this answer among all allowed ones. */
   confidence: number;
   /** How much less likely the best allowed answer is than the best unrestricted text. */
@@ -119,8 +121,9 @@ function choose(reading: Reading, lexicon: Lexicon): Answer {
     all = addLogs(all, score);
     if (score > top.score) top = { value, score };
   }
-  const [freely] = new Lexicon([{ text: plainText(reading), value: "", prior: 0 }]).score(reading);
-  return { value: top.value, confidence: Math.exp(top.score - all), stretch: freely - best };
+  const text = plainText(reading);
+  const [freely] = new Lexicon([{ text, value: "", prior: 0 }]).score(reading);
+  return { value: top.value, text, confidence: Math.exp(top.score - all), stretch: freely - best };
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -149,11 +152,11 @@ function timeOptions(first: number, last: number, isUsual: (time: string) => boo
       // People round: most written times end in 0 or 5.
       const value = `${pad(hour)}:${pad(minute)}`;
       const prior = (minute % 5 === 0 ? 0 : -2.5) + (isUsual(value) ? 0 : UNUSUAL);
-      const bodies = [`${twelve}:${pad(minute)}`, `${twelve}.${pad(minute)}`, `${twelve}${pad(minute)}`];
+      const bodies = [`${twelve}:${pad(minute)}`, `${twelve}.${pad(minute)}`, `${twelve}${pad(minute)}`, `${twelve}-${pad(minute)}`];
       if (twelve < 10) bodies.push(`0${twelve}:${pad(minute)}`);
       if (minute === 0) bodies.push(`${twelve}`);
       for (const body of bodies) {
-        out.push(...say(value, prior, body, `${body}${half}m`, `${body} ${half}m`, `${body}${half}`));
+        out.push(...say(value, prior, body, `${body}${half}m`, `${body} ${half}m`, `${body}${half}`, `${body}${half}.m.`, `${body} ${half}.m.`));
       }
       // Few people here write 16:50, and a stray stroke before 4:50 looks like it.
       if (hour > 12) out.push(...say(value, prior - 5, value));
@@ -190,17 +193,18 @@ export function readName(reading: Reading, children: KnownChild[]): Answer {
     const [f, l] = [tidy(first), tidy(last)];
     return say(`${first} ${last}`.trim(), 0, ...new Set([f, `${f} ${l}`.trim(), `${f} ${l[0] ?? ""}`.trim(), `${f} ${l[0] ?? ""}.`, `${l} ${f}`.trim()]));
   });
-  if (options.length === 0) return { value: asWritten, confidence: 0, stretch: 0 };
+  if (options.length === 0) return { value: asWritten, text, confidence: 0, stretch: 0 };
 
   const answer = choose(reading, new Lexicon(options));
   // Allow roughly one badly read letter in three before deciding it's someone new.
-  return answer.stretch > 2.5 + text.length * 1.3 ? { value: asWritten, confidence: 0, stretch: 0 } : answer;
+  return answer.stretch > 2.5 + text.length * 1.3 ? { value: asWritten, text, confidence: 0, stretch: 0 } : answer;
 }
 
 const MARKS = new Set(["absent", "off", ""]);
 
 /** Whether an answer can be shown as read clearly. Unusual ones have to be clearer. */
-export function isSure({ value, confidence, stretch }: Answer, kind: keyof typeof usual): boolean {
+export function isSure({ value, text, confidence, stretch }: Answer, kind: keyof typeof usual): boolean {
+  if (value === "absent" && text.length < 3) return false; // A lone "a" looks just like a 9.
   const isPlain = MARKS.has(value) || (usual[kind](value) && (kind === "hours" || Number(value.slice(3)) % 5 === 0));
   return isPlain ? confidence > SURE.confidence && stretch < SURE.stretch : confidence > 0.995 && stretch < 1;
 }

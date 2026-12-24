@@ -16,8 +16,12 @@ export function prepareCell(cell: Gray): Float32Array | null {
 
   const keep = blobs.map((blob, id) => {
     if (id === 0 || blob.area < Math.max(4, h * w * 0.0004)) return false;
+    const { width: bw, height: bh, cx } = blob;
+    const side = Math.max(w * 0.07, h * 0.06);
+    const isRule = bh >= 3 * bw && bw <= Math.max(3, h * 0.05) && blob.area >= 0.75 * bw * bh;
+    if (isRule && (cx < side || cx > w - side)) return false; // A piece of ruled line.
     const touches = blob.x === 0 || blob.y === 0 || blob.x + blob.width === w || blob.y + blob.height === h;
-    const atEdge = blob.cx < w * 0.07 || blob.cx > w * 0.93 || blob.cy < h * 0.12 || blob.cy > h * 0.88;
+    const atEdge = cx < side || cx > w - side || blob.cy < h * 0.12 || blob.cy > h * 0.88;
     return !(touches && atEdge); // Leftover line, or writing from the next cell.
   });
   const kept = blobs.filter((_, id) => keep[id]);
@@ -50,6 +54,34 @@ export function prepareCell(cell: Gray): Float32Array | null {
   }
   return out;
 }
+
+/**
+ * Makes faint writing, such as pencil, as dark as pen. Measured over the whole table, because an empty
+ * box on its own would only have its paper grain turned into ink. Dark writing is left as it is.
+ */
+export function darken({ data, width, height }: Gray): Gray {
+  const tally = new Float64Array(256);
+  for (const v of data) tally[255 - v]++;
+  const upTo = (count: number, from = 0) => {
+    let at = from;
+    for (let sum = 0; at < 255 && (sum += tally[at]) < count; at++);
+    return at;
+  };
+  const paper = upTo(data.length * 0.5);
+  const grain = Math.max(4, paper - upTo(data.length * 0.05));
+  const floor = Math.min(200, paper + 3 * grain);
+  const inked = tally.slice(floor).reduce((a, b) => a + b, 0);
+  const out = makeGray(width, height);
+  const strong = upTo(inked * 0.75, floor) - paper;
+  const gain = Math.min(3, FULL_INK / Math.max(1, strong));
+  if (inked < data.length * 0.001 || gain <= 1.05) {
+    out.data.set(data);
+    return out;
+  }
+  for (let i = 0; i < data.length; i++) out.data[i] = Math.max(0, Math.min(250, 250 - gain * (255 - data[i] - paper)));
+  return out;
+}
+const FULL_INK = 130;
 
 /** How much of the standard width a cell uses, so the model can skip the empty part. */
 export function usedWidth(cell: Float32Array): number {

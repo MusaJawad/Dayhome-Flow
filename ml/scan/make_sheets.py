@@ -27,6 +27,7 @@ KIDS = [("Ayaan", "Rahim"), ("Sophie", "Tran"), ("Mateo", "Silva"), ("Harper", "
 MORE_KIDS = [("Zoe", "Martin"), ("Omar", "Haddad"), ("Lucas", "Wong"), ("Maya", "Singh"), ("Ella", "Novak"), ("Leo", "Garcia"),
              ("Fatima", "Noor"), ("Ethan", "Clark"), ("Ivy", "Olsen"), ("Kwame", "Boateng"), ("Mila", "Petrov"), ("Jack", "Reid")]
 YEAR, MONTH = 2026, 11
+PENCIL = (168, 168, 172)
 INK = [(28, 38, 92), (30, 30, 34), (20, 60, 120)]
 
 
@@ -39,13 +40,13 @@ def clock(minutes, rng):
 
 
 class Sheet:
-    def __init__(self, seed, size=(1650, 1275), kids=KIDS, real=False):
+    def __init__(self, seed, size=(1650, 1275), kids=KIDS, real=False, pencil=False):
         self.kids, self.real = kids, real
         self.rng = random.Random(seed)
         self.image = Image.new("RGB", size, (252, 251, 247))
         self.pen = ImageDraw.Draw(self.image)
         self.font = str(FONTS[seed % len(FONTS)])
-        self.ink = INK[seed % len(INK)]
+        self.ink = PENCIL if pencil else INK[seed % len(INK)]
         self.print_font = str(DATA / "fonts" / "print" / "Lato-Regular.ttf")
         self.truth = []
 
@@ -111,9 +112,9 @@ class Sheet:
         (OUT / f"{name}.json").write_text(json.dumps(data, indent=1))
 
 
-def weekly(name, seed, first_day, spell=lambda first, last: f"{first} {last}", kids=KIDS, real=False, **photo):
+def weekly(name, seed, first_day, spell=lambda first, last: f"{first} {last}", kids=KIDS, real=False, pencil=False, **photo):
     """Children down the side, Monday to Friday across, In and Out in each day."""
-    s = Sheet(seed, kids=kids, real=real)
+    s = Sheet(seed, kids=kids, real=real, pencil=pencil)
     s.printed(60, 40, "DAYHOME SIGN-IN SHEET", 38)
     s.printed(60, 100, "Week of:")
     s.written(190, 78, f"Nov {first_day}")
@@ -145,9 +146,9 @@ def weekly(name, seed, first_day, spell=lambda first, last: f"{first} {last}", k
     s.save(name, **photo)
 
 
-def daily(name, seed, day, kids=KIDS, real=False, **photo):
+def daily(name, seed, day, kids=KIDS, real=False, pencil=False, **photo):
     """One day, one line per child."""
-    s = Sheet(seed, (1150, 1100), kids, real)
+    s = Sheet(seed, (1150, 1100), kids, real, pencil)
     s.printed(60, 40, "DAILY ATTENDANCE", 38)
     s.printed(60, 115, "Date:")
     s.written(150, 92, f"November {day} 2026")
@@ -170,9 +171,9 @@ def daily(name, seed, day, kids=KIDS, real=False, **photo):
     s.save(name, **photo)
 
 
-def monthly(name, seed, kids=KIDS, real=False, **photo):
+def monthly(name, seed, kids=KIDS, real=False, pencil=False, **photo):
     """A whole month of hours only, with x and a marks, like many agency forms."""
-    s = Sheet(seed, (2350, 900), kids, real)
+    s = Sheet(seed, (2350, 900), kids, real, pencil)
     s.printed(60, 40, "MONTHLY HOURS", 38)
     s.printed(60, 105, "Month:")
     s.written(170, 82, "November 2026")
@@ -210,12 +211,12 @@ def standard():
     monthly("month-hours", 7, tilt=1)
 
 
-def many(count, seed, real):
+def many(count, seed, real, pencil=False):
     """Random sheets: different children, handwriting, layouts and photo conditions."""
     for n in range(count):
         rng = random.Random(seed * 10_000 + n)
         photo = dict(tilt=rng.uniform(-6, 6), shadow=rng.random() < 0.35, blur=rng.choice([0, 0, 0.8, 1.2, 1.6]),
-                     kids=rng.sample(KIDS + MORE_KIDS, 5), real=real and n % 2 == 1)
+                     kids=rng.sample(KIDS + MORE_KIDS, 5), real=real and n % 2 == 1, pencil=pencil)
         hand = "real" if photo["real"] else "font"
         roll, key = rng.random(), seed * 10_000 + n
         if roll < 0.6:
@@ -231,12 +232,13 @@ if __name__ == "__main__":
     p.add_argument("--many", type=int)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out")
+    p.add_argument("--pencil", action="store_true", help="faint pencil instead of pen")
     a = p.parse_args()
     WRITERS.append(Writers("test"))
     FONTS.extend(WRITERS[0].fonts)
     if a.out:
         OUT = Path(a.out)
     if a.many:
-        many(a.many, a.seed, True)
+        many(a.many, a.seed, True, a.pencil)
     else:
         standard()
