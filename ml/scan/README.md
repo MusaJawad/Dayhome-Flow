@@ -43,7 +43,8 @@ After a graphics driver update, or if the card wasn't picked up, run `python run
 ## What it learns from
 
 - **98,800 real handwritten numbers** and 399,000 single letters from about 3,600 people: the forms in
-  [NIST Special Database 19](https://www.nist.gov/srd/nist-special-database-19), which are in the public domain. `forms.py` finds the boxes on
+  [NIST Special Database 19](https://www.nist.gov/srd/nist-special-database-19), published by the US
+  government. Its terms for the data aren't clear, so ask NIST before selling anything trained on it. `forms.py` finds the boxes on
   each form and reads the printed answer above them.
 - **Times and names** put together from one person's own letters, with different pens, slants, crossed sevens, tight boxes, blur,
   faded ink and faint, grainy pencil (`synth.py`).
