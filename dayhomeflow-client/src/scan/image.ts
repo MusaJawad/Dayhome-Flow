@@ -17,8 +17,39 @@ export function toGray(image: ImageData): Gray {
   return out;
 }
 
+function isMask({ data }: Gray): boolean {
+  for (let i = 0; i < data.length; i++) if (data[i] > 1) return false;
+  return true;
+}
+
+/**
+ * `slide` for images of only 0 and 1, which is most of them. It remembers how far back the wanted value was last
+ * seen, once in each direction, and always goes row by row, so it takes a fraction of the time.
+ */
+function slideMask({ data, width, height }: Gray, radius: number, vertical: boolean, max: boolean): Gray {
+  const wanted = max ? 1 : 0;
+  const out = makeGray(width, height, 1 - wanted);
+  const sinceAbove = new Int32Array(width);
+  for (const step of [1, -1]) {
+    sinceAbove.fill(radius + 1);
+    for (let j = 0; j < height; j++) {
+      const row = (step === 1 ? j : height - 1 - j) * width;
+      let since = radius + 1;
+      for (let i = 0; i < width; i++) {
+        const x = step === 1 ? i : width - 1 - i;
+        if (vertical) since = sinceAbove[x];
+        since = data[row + x] === wanted ? 0 : since + 1;
+        if (vertical) sinceAbove[x] = since;
+        if (since <= radius) out.data[row + x] = wanted;
+      }
+    }
+  }
+  return out;
+}
+
 /** Slides a window along every row or column and keeps the largest (or smallest) value. */
 function slide(src: Gray, radius: number, vertical: boolean, max: boolean): Gray {
+  if (isMask(src)) return slideMask(src, radius, vertical, max);
   const out = makeGray(src.width, src.height);
   const lines = vertical ? src.width : src.height;
   const length = vertical ? src.height : src.width;

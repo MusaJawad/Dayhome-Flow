@@ -95,3 +95,50 @@ export function ownStrokes({ image, columns }: Table, [top, bottom]: [number, nu
   };
   return { cut, isContested };
 }
+
+/**
+ * The same idea for a form with a day on every line: writing runs over the line above or below it.
+ * Cuts one column into its rows. Strokes from two rows that run into each other are split at the line.
+ */
+export function ownRows({ image, rows }: Table, [left, right]: [number, number]) {
+  const width = right - left;
+  const height = image.height;
+  const strip = makeGray(width, height);
+  for (let y = 0; y < height; y++) strip.data.set(image.data.subarray(y * image.width + left, y * image.width + right), y * width);
+  const mask = threshold(strip, INK);
+
+  const { labels, blobs } = components(mask);
+  const rowAt = new Uint8Array(height);
+  for (let y = 0, r = 0; y < height; y++) {
+    while (r < rows.length - 2 && y >= rows[r + 1]) r++;
+    rowAt[y] = r;
+  }
+  const shares = blobs.map(() => new Map<number, number>());
+  labels.forEach((id, i) => {
+    if (id) shares[id].set(rowAt[Math.floor(i / width)], (shares[id].get(rowAt[Math.floor(i / width)]) ?? 0) + 1);
+  });
+  /** The one row a stroke belongs to, or -1 when it's really several rows' writing. */
+  const owner = shares.map((share, id) => {
+    const ranked = [...share].sort((a, b) => b[1] - a[1]);
+    if (ranked.length === 0) return -1;
+    return ranked.length > 1 && ranked[1][1] > blobs[id].area * 0.3 ? -1 : ranked[0][0];
+  });
+
+  return (row: number): Gray => {
+    let [y0, y1] = [rows[row], rows[row + 1]];
+    blobs.forEach((blob, id) => {
+      if (id === 0 || owner[id] !== row) return;
+      y0 = Math.max(0, Math.min(y0, blob.y - 2));
+      y1 = Math.min(height, Math.max(y1, blob.y + blob.height + 2));
+    });
+    const cell = makeGray(width, y1 - y0, 250);
+    for (let y = y0; y < y1; y++) {
+      for (let x = 0; x < width; x++) {
+        const id = labels[y * width + x];
+        const isInside = y >= rows[row] && y < rows[row + 1];
+        if (id && owner[id] !== -1 ? owner[id] === row : isInside) cell.data[(y - y0) * width + x] = strip.data[y * width + x];
+      }
+    }
+    return cell;
+  };
+}

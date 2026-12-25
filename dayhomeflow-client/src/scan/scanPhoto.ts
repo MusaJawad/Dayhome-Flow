@@ -2,11 +2,17 @@ import type { KnownChild } from "./decode";
 import type { ScanReply, ScanRequest } from "./reader.worker";
 import type { SheetReading, SheetTrace } from "./sheet";
 
-/** `python run.py use` in ml/scan sets the variable on your own computer, to try a model you just trained. */
-export const MODEL_VERSION: string = import.meta.env.VITE_SCAN_MODEL || "cell-reader-1";
+/**
+ * To go back to the first model, change this to "cell-reader-1". Both files are in public/models.
+ * `python run.py use` in ml/scan sets the variable on your own computer, to try a model you just trained.
+ */
+export const MODEL_VERSION: string = import.meta.env.VITE_SCAN_MODEL || "cell-reader-2";
 
-/** Describes cell-reader-1 on the homepage. Change it when the model changes. */
-export const MODEL_FACTS = "512,338 parameters, trained from scratch, 2\u00a0MB";
+/** Describes the model on the homepage. */
+export const MODEL_FACTS =
+  MODEL_VERSION === "cell-reader-1"
+    ? "512,338 parameters, trained from scratch, 2\u00a0MB"
+    : "5.2\u00a0million parameters, trained from scratch, 10\u00a0MB";
 
 const START_ERROR = "The reader couldn't start in this browser. Try updating it.";
 const openWorker = () => new Worker(new URL("./reader.worker.ts", import.meta.url), { type: "module" });

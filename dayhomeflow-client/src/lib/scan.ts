@@ -1,4 +1,5 @@
 import type { AttendanceRecord, Child, ScanResult } from "../types";
+import { FORM_CHILD } from "../scan/agencyForm";
 import { formatTime, hoursBetween, isDateKey } from "./dates";
 
 /** Who a written name refers to: a child's id, "new", "skip", or "" when undecided. */
@@ -37,7 +38,7 @@ export function startReview(result: ScanResult): { names: NameChoice[]; rows: Re
     const known = names.get(row.name);
     if (known) known.days += 1;
     else {
-      const [first = "", ...rest] = row.name.split(/\s+/);
+      const [first = "", ...rest] = row.name === FORM_CHILD ? [] : row.name.split(/\s+/);
       names.set(row.name, {
         written: row.name,
         days: 1,

@@ -1,4 +1,5 @@
 import { addDays, dateKey } from "../lib/dates";
+import { filledDays, isAgencyForm, isWholeForm, planAgencyForm, planColumns, readAgencyForm } from "./agencyForm";
 import { darken, prepareCell } from "./cells";
 import { isSure, readDropOff, readHours, readMark, readName, readPickUp } from "./decode";
 import type { Answer, KnownChild, Reading } from "./decode";
@@ -76,9 +77,10 @@ export async function readSheet(
   read: Reader,
   onTrace?: (trace: SheetTrace) => void
 ): Promise<SheetReading> {
-  const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns));
-  const layout = findLayout(table.columns.length - 1)!;
+  const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns), isAgencyForm, isWholeForm);
   table.image = darken(table.image);
+  if (isAgencyForm(table.columns, table.rows)) return readForm(table, read, onTrace);
+  const layout = findLayout(table.columns.length - 1)!;
 
   // Collect every cell with writing in it, then read them together.
   const cells: Float32Array[] = [];
@@ -159,12 +161,32 @@ export async function readSheet(
     });
   }
 
+  checkReadable(entries);
+  return { kind: layout.kind, days: layout.days, cells: cells.length, entries };
+}
+
+async function readForm(table: Table, read: Reader, onTrace?: (trace: SheetTrace) => void): Promise<SheetReading> {
+  const cells: Float32Array[] = [];
+  const plan = planAgencyForm(table, (cell) => (cell ? cells.push(cell) - 1 : -1));
+  const readings = await read(cells);
+  onTrace?.({
+    table,
+    rows: table.rows.slice(1, -1).map((top, i) => [top, table.rows[i + 2]]),
+    boxes: planColumns(plan).flatMap(({ column, boxes }) =>
+      boxes.flatMap((cell, row) => (cell < 0 ? [] : [{ row, column, ink: cells[cell], reading: readings[cell] }]))
+    )
+  });
+  const entries = readAgencyForm(plan, readings);
+  checkReadable(entries, filledDays(plan)); // Days marked X were read too, though they make no entry.
+  return { kind: "month", days: plan.date.length, cells: cells.length, entries };
+}
+
+function checkReadable(entries: SheetEntry[], total = entries.length) {
   if (entries.length === 0) throw new SheetError("No attendance was found on this sheet.");
   const doubtful = entries.filter((entry) => entry.unclear.length > 0).length;
-  if (entries.length >= 4 && doubtful > entries.length * 0.6) {
+  if (entries.length >= 4 && doubtful > total * 0.6) {
     throw new SheetError("Most of this sheet couldn't be read. Check that none of it is cut off, then try a sharper photo.");
   }
-  return { kind: layout.kind, days: layout.days, cells: cells.length, entries };
 }
 
 /** The calendar date for a sheet's nth day. */
