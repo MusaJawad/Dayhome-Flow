@@ -76,6 +76,19 @@ One real attendance sheet, the agency's monthly form filled in by one person, ha
 against 13 for `cell-reader-1`, with every wrong day flagged. The code for that form was written using the same photo, so treat it
 as a first check, not a score.
 
+### Third round, not released
+
+30,000 more steps with boxes from the agency's form mixed in. "Blend" is an even average of the two models' weights.
+
+| | `cell-reader-2` | Third round | Blend |
+| --- | --- | --- | --- |
+| Days right on 64 made-up agency forms, of 1,984 | 1,574 | 1,701 | 1,663 |
+| Wrong days with no warning on those | 19 | 13 | 14 |
+| Wrong days with no warning on 120 older made-up sheets | 12 | 12 | 8 |
+| Times right on the one real form, of 32 | 27 | 24 | 26 |
+
+It's better on made-up forms and a little worse on the only real one, so the website keeps `cell-reader-2` until more real sheets settle it.
+
 ## Results of `cell-reader-1`
 
 Two honest measures, both on 500 people it has never seen:

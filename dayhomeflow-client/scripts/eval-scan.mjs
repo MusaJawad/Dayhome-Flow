@@ -64,17 +64,18 @@ for (const file of fs.readdirSync(folder).filter((f) => f.endsWith(".json")).sor
   let note = "";
 
   const wanted = new Map();
-  const isMonth = truth.entries.some((e) => e.total_hours);
+  const isForm = name.endsWith("-form"); // The agency's form: one child, whose name is above the table.
+  const isMonth = isForm || truth.entries.some((e) => e.total_hours);
   const firstDay = isMonth ? 1 : Math.min(...truth.entries.map((e) => Number(e.date.slice(8))));
-  for (const e of truth.entries) wanted.set(`${e.child}|${Number(e.date.slice(8)) - firstDay}`, e);
+  for (const e of truth.entries) wanted.set(`${isForm ? children[0].first : e.child}|${Number(e.date.slice(8)) - firstDay}`, e);
 
   try {
     const sheet = await readSheet(toGray(photo), children, read);
     for (const e of sheet.entries) {
-      const child = findChild(e.name, children);
+      const child = isForm ? children[0].first : findChild(e.name, children);
       const key = `${child}|${e.day}`;
       const want = wanted.get(key);
-      const flagged = !e.nameIsSure || e.unclear.length > 0 || (!e.absent && !e.totalHours && (!e.dropOff || !e.pickUp || e.pickUp <= e.dropOff));
+      const flagged = (!isForm && !e.nameIsSure) || e.unclear.length > 0 || (!e.absent && !e.totalHours && (!e.dropOff || !e.pickUp || e.pickUp <= e.dropOff));
       score.flagged += flagged;
       if (!want) {
         score.extra++;
