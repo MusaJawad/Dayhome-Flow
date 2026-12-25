@@ -1,7 +1,8 @@
 # Paper sheet reader
 
-Reads a photo of a handwritten attendance sheet and turns it into names, dates and times. The model
-is our own, trained from scratch, and runs inside the visitor's browser. Photos never leave the device.
+Reads a photo of a handwritten attendance sheet and turns it into names, dates and times. The main model
+is our own, trained from scratch. On the agency's form, an open model gives a second opinion on each time. Both run
+inside the visitor's browser. Photos never leave the device.
 
 ```
 photo -> find the table -> cut out each box -> CellReader -> rules for that column -> person checks -> saved
@@ -11,6 +12,10 @@ photo -> find the table -> cut out each box -> CellReader -> rules for that colu
 - **Finding the table:** plain image processing in TypeScript. Evens out shadows, finds ruled lines, and flattens the photo.
 - **CellReader:** convolutions, then bidirectional LSTMs, trained with CTC (`model.py`). The website runs `cell-reader-4`,
   with 5.2 million parameters in a 10 MB file. `cell-reader-2` and `cell-reader-1`, ten times smaller, are kept so it's easy to go back.
+- **Second opinion:** the agency's form has rows so tight that zeros sit on the ruled lines, and rubbing the lines out takes their
+  bottoms off, so 4:30 looks like 4:35. `line-reader-1` reads those boxes with the lines left in (`lines.ts`), and `decode.ts` weighs
+  both models' answers. It is [PP-OCRv6 small](https://github.com/PaddlePaddle/PaddleOCR) by Baidu and the PaddleOCR authors (Apache 2.0),
+  not trained by us, and cut from 21 MB to 6 MB by `second_reader.py`. It is only downloaded for that form.
 - **Rules:** instead of trusting the likeliest letters, `decode.ts` scores every time, mark or listed name that could be in that box. Unusual or uncertain answers are flagged.
 - **Checking:** the server checks the result against saved records. Nothing is saved until the educator approves it.
 
@@ -96,6 +101,24 @@ The blend reads the real forms as well as `cell-reader-2`, asks less, and makes 
 These are with the later fix in `spill.ts` for strokes that run into the day above or below. Before it, on the three forms that had
 never been used to write any code, `cell-reader-2` got 74 of 90 days right with one wrong and unflagged. After it, 82 and none.
 The fix was written by looking at those forms, so the made-up ones are the fairer check: 1,574 days right before, 1,735 after.
+
+### With the second opinion
+
+The same forms, before and after adding `line-reader-1` to `cell-reader-4`. Nothing was trained.
+
+| | One model | Two models |
+| --- | --- | --- |
+| Clear times right on the four real forms, of 72 | 59 | 70 |
+| Days right on those, of 121 | 106 | 115 |
+| Wrong days with no warning on those | 0 | 0 |
+| Days the scanner asks about on those | 28 | 30 |
+| Clear times right on 20 blurred, darkened, tilted or shrunk copies, of 360 | 285 | 337 |
+| Days right on 64 made-up agency forms, of 1,984 | 1,773 | 1,811 |
+| Wrong days with no warning on those | 9 | 7 |
+| Days the scanner asks about on those | 219 | 248 |
+
+The idea came from mistakes on the same four real forms, so the made-up ones are the fairer check. The scanner asks a little more
+often, and a sheet takes two or three seconds longer on a computer. Other kinds of sheet are read exactly as before.
 
 ## Results of `cell-reader-1`
 

@@ -8,6 +8,9 @@ import type { SheetReading, SheetTrace } from "./sheet";
  */
 export const MODEL_VERSION: string = import.meta.env.VITE_SCAN_MODEL || "cell-reader-4";
 
+/** Checks the times on the agency's form. It's PP-OCRv6 small, an open model: see second_reader.py in ml/scan. */
+const LINE_MODEL = "line-reader-1";
+
 /** Describes the model on the homepage. */
 export const MODEL_FACTS =
   MODEL_VERSION === "cell-reader-1"
@@ -15,6 +18,7 @@ export const MODEL_FACTS =
     : "5.2\u00a0million parameters, trained from scratch, 10\u00a0MB";
 
 const START_ERROR = "The reader couldn't start in this browser. Try updating it.";
+const modelUrl = (name: string) => new URL(`/models/${name}.onnx`, window.location.origin).href;
 const openWorker = () => new Worker(new URL("./reader.worker.ts", import.meta.url), { type: "module" });
 
 function ask(worker: Worker, photo: Blob, children: KnownChild[], wantsTrace: boolean) {
@@ -25,7 +29,8 @@ function ask(worker: Worker, photo: Blob, children: KnownChild[], wantsTrace: bo
       photo,
       children,
       wantsTrace,
-      modelUrl: new URL(`/models/${MODEL_VERSION}.onnx`, window.location.origin).href
+      modelUrl: modelUrl(MODEL_VERSION),
+      lineModelUrl: modelUrl(LINE_MODEL)
     };
     worker.postMessage(request);
   });

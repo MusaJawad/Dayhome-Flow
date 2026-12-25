@@ -59,12 +59,16 @@ export const planColumns = (plan: FormPlan) => [
   { column: PM_OUT, boxes: plan.pmOut }
 ];
 
+/** The boxes for times and marks, with the model's cell for each. */
+export const timeBoxes = (plan: FormPlan) =>
+  planColumns(plan).flatMap(({ column, boxes }) => (column === DATE ? [] : boxes.flatMap((cell, day) => (cell < 0 ? [] : [{ cell, column, row: day + 1 }]))));
+
 /** How many days have anything written on them. */
 export const filledDays = ({ amIn, amOut, pmIn, pmOut }: FormPlan) =>
   amIn.filter((cell, day) => Math.max(cell, amOut[day], pmIn[day], pmOut[day]) >= 0).length;
 
 /** The form asks for the exact time, so a lone hour usually means the minutes were missed. */
-const isExact = ({ text }: Answer) => text.replace(/\D/g, "").length >= 3;
+const isExact = ({ text, secondText = "" }: Answer) => [text, secondText].some((t) => t.replace(/\D/g, "").length >= 3);
 
 /** Initials run into the P.M. in box beside them. A time always has a digit. */
 const isInitials = (cell: number, readings: Reading[]) => cell >= 0 && !/\d/.test(plainText(readings[cell]));

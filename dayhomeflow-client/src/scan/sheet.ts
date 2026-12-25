@@ -1,15 +1,21 @@
 import { addDays, dateKey } from "../lib/dates";
-import { filledDays, isAgencyForm, isWholeForm, planAgencyForm, planColumns, readAgencyForm } from "./agencyForm";
+import { filledDays, isAgencyForm, isWholeForm, planAgencyForm, planColumns, readAgencyForm, timeBoxes } from "./agencyForm";
+import type { FormPlan } from "./agencyForm";
 import { darken, prepareCell } from "./cells";
-import { isSure, readDropOff, readHours, readMark, readName, readPickUp } from "./decode";
+import { isSure, plainText, readDropOff, readHours, readMark, readName, readPickUp } from "./decode";
 import type { Answer, KnownChild, Reading } from "./decode";
 import type { Gray } from "./image";
+import { cutLine } from "./lines";
+import type { Line } from "./lines";
 import { ownStrokes } from "./spill";
 import { findTable, SheetError } from "./table";
 import type { Table } from "./table";
 
 /** What the model is asked to read. Returns one reading per cell, in the same order. */
 export type Reader = (cells: Float32Array[]) => Promise<Reading[]>;
+
+/** `lines` is a second model, asked only about the agency's form. */
+export type Readers = { cells: Reader; lines?: (lines: Line[]) => Promise<Reading[]> };
 
 export type SheetKind = "day" | "week" | "month";
 
@@ -74,7 +80,7 @@ function writingRows(rows: number[]): [number, number][] {
 export async function readSheet(
   photo: Gray,
   children: KnownChild[],
-  read: Reader,
+  read: Readers,
   onTrace?: (trace: SheetTrace) => void
 ): Promise<SheetReading> {
   const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns), isAgencyForm, isWholeForm);
@@ -106,7 +112,7 @@ export async function readSheet(
   });
   if (cells.length === 0) throw new SheetError("No writing was found on this sheet.");
 
-  const readings = await read(cells);
+  const readings = await read.cells(cells);
   onTrace?.({
     table,
     rows,
@@ -165,10 +171,11 @@ export async function readSheet(
   return { kind: layout.kind, days: layout.days, cells: cells.length, entries };
 }
 
-async function readForm(table: Table, read: Reader, onTrace?: (trace: SheetTrace) => void): Promise<SheetReading> {
+async function readForm(table: Table, read: Readers, onTrace?: (trace: SheetTrace) => void): Promise<SheetReading> {
   const cells: Float32Array[] = [];
   const plan = planAgencyForm(table, (cell) => (cell ? cells.push(cell) - 1 : -1));
-  const readings = await read(cells);
+  const readings = await read.cells(cells);
+  if (read.lines) await askAgain(table, plan, readings, read.lines);
   onTrace?.({
     table,
     rows: table.rows.slice(1, -1).map((top, i) => [top, table.rows[i + 2]]),
@@ -179,6 +186,20 @@ async function readForm(table: Table, read: Reader, onTrace?: (trace: SheetTrace
   const entries = readAgencyForm(plan, readings);
   checkReadable(entries, filledDays(plan)); // Days marked X were read too, though they make no entry.
   return { kind: "month", days: plan.date.length, cells: cells.length, entries };
+}
+
+/**
+ * Rubbing out the form's lines also takes the bottoms off zeros that sit on them, so 4:30 can look like 4:35.
+ * A second model reads each time with the lines left in, and `choose` weighs both.
+ */
+async function askAgain(table: Table, plan: FormPlan, readings: Reading[], readLines: NonNullable<Readers["lines"]>) {
+  const boxes = timeBoxes(plan).flatMap(({ cell, column, row }) => {
+    if (/^[axu]$/.test(plainText(readings[cell]))) return []; // A plain mark. The second model is no better at those.
+    const line = cutLine(table, column, row);
+    return line ? [{ cell, line }] : [];
+  });
+  const second = await readLines(boxes.map(({ line }) => line));
+  boxes.forEach(({ cell }, i) => (readings[cell] = { ...readings[cell], second: second[i] }));
 }
 
 function checkReadable(entries: SheetEntry[], total = entries.length) {

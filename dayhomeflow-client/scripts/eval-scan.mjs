@@ -7,8 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import jpeg from "jpeg-js";
-import * as ort from "onnxruntime-web";
 import { createServer } from "vite";
+import { openReaders } from "./readers.mjs";
 
 const folder = path.resolve(process.env.SHEETS ?? "../ml/scan/sheets");
 const model = process.env.MODEL ?? "public/models/cell-reader-4.onnx";
@@ -17,22 +17,7 @@ const only = process.argv.slice(2);
 const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });
 const { toGray } = await vite.ssrLoadModule("/src/scan/image.ts");
 const { readSheet } = await vite.ssrLoadModule("/src/scan/sheet.ts");
-const { usedWidth, CELL_HEIGHT, CELL_WIDTH } = await vite.ssrLoadModule("/src/scan/cells.ts");
-
-ort.env.wasm.numThreads = 1;
-const session = await ort.InferenceSession.create(fs.readFileSync(model));
-
-async function read(cells) {
-  const out = [];
-  for (const cell of cells) {
-    const width = Math.min(CELL_WIDTH, Math.ceil((usedWidth(cell) + 16) / 8) * 8);
-    const input = new Float32Array(CELL_HEIGHT * width);
-    for (let y = 0; y < CELL_HEIGHT; y++) input.set(cell.subarray(y * CELL_WIDTH, y * CELL_WIDTH + width), y * width);
-    const { logs } = await session.run({ cells: new ort.Tensor("float32", input, [1, 1, CELL_HEIGHT, width]) });
-    out.push({ logs: logs.data, steps: logs.dims[1] });
-  }
-  return out;
-}
+const read = await openReaders(vite, model);
 
 /** Stands in for the server's NameMatcher, which allows two slips and asks the educator to confirm. */
 function slips(a, b) {
