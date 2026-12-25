@@ -79,8 +79,8 @@ as a first check, not a score.
 ### Third round, and the blend on the website
 
 30,000 more steps with boxes from the agency's form mixed in gave the third round. `cell-reader-4` is the blend: an even average of
-its weights and `cell-reader-2`'s. All three were tested on four real forms from one educator. Two of those are for siblings with
-many of the same times, and the answers were mostly read by eye.
+its weights and `cell-reader-2`'s. All three were tested on four real forms filled in by different parents. Two of those are for
+siblings with many of the same times, and the answers were mostly read by eye.
 
 | | `cell-reader-2` | Third round | Blend (`cell-reader-4`) |
 | --- | --- | --- | --- |
