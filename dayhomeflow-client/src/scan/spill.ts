@@ -4,6 +4,7 @@ import type { Gray } from "./image";
 
 const INK = 185;
 const BRIDGE = 7;
+const NOBODY = -2;
 
 /**
  * Writing often runs over a ruled line. Each stroke belongs to the box holding most of it, so this
@@ -117,11 +118,41 @@ export function ownRows({ image, rows }: Table, [left, right]: [number, number])
   labels.forEach((id, i) => {
     if (id) shares[id].set(rowAt[Math.floor(i / width)], (shares[id].get(rowAt[Math.floor(i / width)]) ?? 0) + 1);
   });
+  const rowHeight = (rows[rows.length - 1] - rows[0]) / (rows.length - 1);
   /** The one row a stroke belongs to, or -1 when it's really several rows' writing. */
   const owner = shares.map((share, id) => {
     const ranked = [...share].sort((a, b) => b[1] - a[1]);
     if (ranked.length === 0) return -1;
-    return ranked.length > 1 && ranked[1][1] > blobs[id].area * 0.3 ? -1 : ranked[0][0];
+    // One mark can straddle the line. Only one that's too tall for that, with a fair part in each row, is two marks touching.
+    const isTall = blobs[id].height > rowHeight * 1.35;
+    return isTall && ranked[1][1] > blobs[id].area * 0.2 ? -1 : ranked[0][0];
+  });
+
+  // Erasing the ruled line can cut the end off a stroke, such as the top of a 5. Give it back to its row,
+  // unless it's just as close to something in the row it's in.
+  const reach = Math.round(rowHeight * 0.15);
+  const near = blobs.map(() => new Map<number, number>());
+  const isEnd = blobs.map((blob, id) => id > 0 && owner[id] >= 0 && blob.height < rowHeight * 0.5);
+  labels.forEach((id, i) => {
+    if (!id || !isEnd[id]) return;
+    // What closes the bottom of a 0 can be nearly as large as either side of it.
+    const least = blobs[id].area / (blobs[id].height < rowHeight * 0.25 ? 1 : 0.4);
+    const [x, y] = [i % width, Math.floor(i / width)];
+    for (let ny = Math.max(0, y - reach); ny <= Math.min(height - 1, y + reach); ny++) {
+      for (let nx = Math.max(0, x - reach); nx <= Math.min(width - 1, x + reach); nx++) {
+        const other = labels[ny * width + nx];
+        if (!other || other === id || blobs[other].area <= least) continue;
+        const row = owner[other] < 0 ? rowAt[ny] : owner[other];
+        near[id].set(row, Math.min(near[id].get(row) ?? Infinity, Math.hypot(nx - x, ny - y)));
+      }
+    }
+  });
+  near.forEach((gaps, id) => {
+    if (!isEnd[id]) return;
+    const [closest] = [...gaps].sort((a, b) => a[1] - b[1]);
+    if (closest && (gaps.get(owner[id]) ?? Infinity) > closest[1] + 1) owner[id] = closest[0];
+    // A flat scrap across the line with nothing near it is what's left of the line, not writing.
+    else if (!closest && shares[id].size > 1 && blobs[id].height < rowHeight * 0.25) owner[id] = NOBODY;
   });
 
   return (row: number): Gray => {
