@@ -34,8 +34,8 @@ python run.py score --sheets 40                               compare it with th
 python run.py use                                             try it in the website on this computer
 ```
 
-When the practice cells have changed since your model was trained, `train` starts a second, shorter round from the model you
-have, at a gentler rate, and keeps the old one with "practice1" in its name. Use `--fresh` to start from nothing instead.
+When the practice cells have changed since your model was trained, `train` starts another, shorter round from the model you
+have, at a gentler rate, and keeps the old one with "practice" and a number in its name. Use `--fresh` to start from nothing instead.
 
 After a graphics driver update, or if the card wasn't picked up, run `python run.py setup`. If the card runs out of memory, add
 `--batch 128`. To train for longer, add `--steps 120000`.
@@ -48,6 +48,8 @@ After a graphics driver update, or if the card wasn't picked up, run `python run
   each form and reads the printed answer above them.
 - **Times and names** put together from one person's own letters, with different pens, slants, crossed sevens, tight boxes, blur,
   faded ink and faint, grainy pencil (`synth.py`).
+- **Boxes from the agency's form**, whose rows are as short as the writing: ruled lines cut into the numbers and the rows above and
+  below run in. Three in ten practice cells are like this.
 - **Handwriting fonts** under open licences, for joined-up writing (`fonts.txt`).
 
 Run `python synth.py` inside the environment to save a picture of what the model is given.

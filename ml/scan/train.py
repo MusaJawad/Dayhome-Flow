@@ -16,10 +16,10 @@ from torch import nn
 from alphabet import BLANK, HEIGHT, WIDTH, decode_greedy, encode
 from data import DATA
 from model import SIZES
-from synth import Writers, from_font, from_letters, make_cell, make_many, name_text, time_text
+from synth import Writers, form_text, from_font, from_letters, make_cell, make_many, name_text, time_text
 
 LONGEST = 28
-PRACTICE = 2  # Goes up when the practice cells change, because marks from different practice can't be compared.
+PRACTICE = 3  # Goes up when the practice cells change, because marks from different practice can't be compared.
 
 
 def file_for(kind, size):
@@ -129,13 +129,13 @@ class PracticePool:
 
 
 def exam(split, count, seed=7):
-    """Fixed questions written by people the model never trains on, in three groups."""
+    """Fixed questions written by people the model never trains on, in groups."""
     rng, w = np.random.default_rng(seed), Writers(split)
     usable = [i for i, t in enumerate(w.numbers.texts) if len(t) < 7]
-    def fill(make):
+    def fill(make, tight=False):
         cells = []
         while len(cells) < count:
-            if cell := make_cell(rng, w, make()):
+            if cell := make_cell(rng, w, make(), tight):
                 cells.append(cell)
         return np.stack([c[0] for c in cells]), [c[1] for c in cells]
     def number():
@@ -147,7 +147,8 @@ def exam(split, count, seed=7):
     def hours():
         value = int(rng.integers(2, 48)) / 4
         return f"{value:g}"
-    return {"numbers": fill(number), "hours": fill(lambda: written(lambda _: hours())), "times": fill(lambda: written(time_text)), "names": fill(lambda: written(name_text))}
+    return {"numbers": fill(number), "hours": fill(lambda: written(lambda _: hours())), "times": fill(lambda: written(time_text)), "names": fill(lambda: written(name_text)),
+            "form": fill(lambda: written(form_text), tight=True)}
 
 
 def grade(model, questions, device="cpu"):
@@ -247,7 +248,7 @@ def train(size=None, steps=None, batch=None, workers=None, fresh=False, pool_siz
     elif old:
         model.load_state_dict(start_from)
         average.load_state_dict(start_from)
-        print("Starting a second round from the model you already trained. The old one is kept, with \"practice\" in its name.")
+        print("Starting another round from the model you already trained. The old one is kept, with \"practice\" in its name.")
 
     def keep():
         save(last, practice=PRACTICE, rate=rate, size=size, steps=steps, batch=batch, step=step, best=best, spent=spent + time.time() - started, model=average.state_dict(),
