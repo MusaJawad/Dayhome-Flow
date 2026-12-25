@@ -5,7 +5,8 @@ const CHARS = "0123456789abcdefghijklmnopqrstuvwxyz:.-' ";
 const SIZE = CHARS.length + 1;
 const index = new Map([...CHARS].map((c, i) => [c, i + 1]));
 
-export type Reading = { logs: Float32Array; steps: number };
+/** `second` is what another model made of the same box. */
+export type Reading = { logs: Float32Array; steps: number; second?: Reading };
 
 /** The likeliest letters and where each one was seen, counted in steps from the left. */
 export function letterSpots({ logs, steps }: Reading): { letter: string; step: number }[] {
@@ -101,32 +102,52 @@ export type Answer = {
   value: string;
   /** What the letters say, with no rules applied. */
   text: string;
+  secondText?: string;
   /** Share of belief in this answer among all allowed ones. */
   confidence: number;
-  /** How much less likely the best allowed answer is than the best unrestricted text. */
+  /** How much less likely the best allowed answer is than the best unrestricted text, for whichever model it suits better. */
   stretch: number;
 };
 
 type Option = { text: string; value: string; prior: number };
 
+/** An answer one reader finds hopeless can still win if the other is sure of it. */
+const HOPELESS = -14;
+
 function choose(reading: Reading, lexicon: Lexicon): Answer {
-  const totals = new Map<string, number>();
-  let best = -Infinity;
-  const scores = lexicon.score(reading);
-  lexicon.options.forEach(({ value, prior }, i) => {
-    const score = scores[i];
-    if (score > best) best = score;
-    totals.set(value, addLogs(totals.get(value) ?? -Infinity, score + prior));
-  });
+  const first = weigh(reading, lexicon);
+  const second = reading.second && weigh(reading.second, lexicon);
   let all = -Infinity;
   let top = { value: "", score: -Infinity };
-  for (const [value, score] of totals) {
+  for (const [value, own] of first.chances) {
+    const score = second ? (Math.max(HOPELESS, own) + Math.max(HOPELESS, second.chances.get(value)!)) / 2 : own;
     all = addLogs(all, score);
     if (score > top.score) top = { value, score };
   }
+  return {
+    value: top.value,
+    text: first.text,
+    secondText: second?.text,
+    confidence: Math.exp(top.score - all),
+    stretch: Math.min(first.stretch, second?.stretch ?? Infinity)
+  };
+}
+
+/** How likely one reader finds each answer, as logarithms that add up to 1. */
+function weigh(reading: Reading, lexicon: Lexicon) {
+  const chances = new Map<string, number>();
+  let best = -Infinity;
+  const scores = lexicon.score(reading);
+  lexicon.options.forEach(({ value, prior }, i) => {
+    best = Math.max(best, scores[i]);
+    chances.set(value, addLogs(chances.get(value) ?? -Infinity, scores[i] + prior));
+  });
+  let all = -Infinity;
+  for (const score of chances.values()) all = addLogs(all, score);
+  for (const [value, score] of chances) chances.set(value, score - all);
   const text = plainText(reading);
   const [freely] = new Lexicon([{ text, value: "", prior: 0 }]).score(reading);
-  return { value: top.value, text, confidence: Math.exp(top.score - all), stretch: freely - best };
+  return { chances, text, stretch: freely - best };
 }
 
 const pad = (n: number) => String(n).padStart(2, "0");

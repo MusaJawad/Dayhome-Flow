@@ -3,11 +3,13 @@ import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import { CELL_HEIGHT, CELL_WIDTH, usedWidth } from "./cells";
 import type { KnownChild, Reading } from "./decode";
 import { toGray } from "./image";
+import { LINE_HEIGHT } from "./lines";
+import type { Line } from "./lines";
 import { readSheet } from "./sheet";
-import type { SheetReading, SheetTrace } from "./sheet";
+import type { Readers, SheetReading, SheetTrace } from "./sheet";
 import { SheetError } from "./table";
 
-export type ScanRequest = { photo: Blob; children: KnownChild[]; modelUrl: string; wantsTrace?: boolean };
+export type ScanRequest = { photo: Blob; children: KnownChild[]; modelUrl: string; lineModelUrl: string; wantsTrace?: boolean };
 export type ScanReply = { reading: SheetReading; trace?: SheetTrace } | { error: string };
 
 const LONGEST_EDGE = 2200;
@@ -48,22 +50,50 @@ async function runModel(session: ort.InferenceSession, cells: Float32Array[]): P
       }
     });
     const result = await session.run({ cells: new ort.Tensor("float32", input, [group.length, 1, CELL_HEIGHT, width]) });
-    const logs = result.logs.data as Float32Array;
-    const [, steps, size] = result.logs.dims;
-    group.forEach(({ i }, n) => {
-      out[i] = { logs: logs.slice(n * steps * size, (n + 1) * steps * size), steps };
-    });
+    group.forEach(({ i }, n) => (out[i] = pick(result.logs, n)));
   }
   return out;
 }
 
-let opened: { url: string; session: Promise<ort.InferenceSession> } | undefined;
+/** Lines of the same width go together, since extra empty space changes the answers a little. */
+async function runLineModel(session: ort.InferenceSession, lines: Line[]): Promise<Reading[]> {
+  const out: Reading[] = new Array(lines.length);
+  const byWidth = groupByWidth(lines);
+  for (const [width, all] of byWidth) {
+    for (let start = 0; start < all.length; start += BATCH) {
+      const group = all.slice(start, start + BATCH);
+      const input = new Float32Array(group.length * LINE_HEIGHT * width);
+      group.forEach((i, n) => input.set(lines[i].ink, n * LINE_HEIGHT * width));
+      const result = await session.run({ lines: new ort.Tensor("float32", input, [group.length, 1, LINE_HEIGHT, width]) });
+      group.forEach((i, n) => (out[i] = pick(result.logs, n)));
+    }
+  }
+  return out;
+}
 
-/** Keeps the model open, so a second photo doesn't wait for it again. */
+function groupByWidth(lines: Line[]) {
+  const groups = new Map<number, number[]>();
+  lines.forEach(({ width }, i) => groups.set(width, [...(groups.get(width) ?? []), i]));
+  return groups;
+}
+
+/** One box's answer out of a batch. */
+function pick(logs: ort.Tensor, n: number): Reading {
+  const [, steps, size] = logs.dims;
+  return { logs: (logs.data as Float32Array).slice(n * steps * size, (n + 1) * steps * size), steps };
+}
+
+const opened = new Map<string, Promise<ort.InferenceSession>>();
+
+/** Keeps a model open, so a second photo doesn't wait for it again. */
 function openModel(url: string) {
-  if (opened?.url !== url) opened = { url, session: ort.InferenceSession.create(url, { executionProviders: ["wasm"] }) };
-  opened.session.catch(() => (opened = undefined));
-  return opened.session;
+  let session = opened.get(url);
+  if (!session) {
+    session = ort.InferenceSession.create(url, { executionProviders: ["wasm"] });
+    opened.set(url, session);
+    session.catch(() => opened.delete(url));
+  }
+  return session;
 }
 
 self.onmessage = async ({ data }: MessageEvent<ScanRequest>) => {
@@ -75,7 +105,12 @@ self.onmessage = async ({ data }: MessageEvent<ScanRequest>) => {
     ]);
     let trace: SheetTrace | undefined;
     const keep = data.wantsTrace ? (work: SheetTrace) => void (trace = work) : undefined;
-    reply = { reading: await readSheet(toGray(image), data.children, (cells) => runModel(session, cells), keep), trace };
+    const read: Readers = {
+      cells: (cells) => runModel(session, cells),
+      // Only downloaded once a sheet needs it.
+      lines: async (lines) => runLineModel(await openModel(data.lineModelUrl), lines)
+    };
+    reply = { reading: await readSheet(toGray(image), data.children, read, keep), trace };
   } catch (error) {
     if (!(error instanceof SheetError)) console.error(error);
     reply = {

@@ -3,6 +3,8 @@ import type { Gray, Point } from "./image";
 
 export type Table = {
   image: Gray;
+  /** The same with its lines still there, kept for forms whose writing sits on them. */
+  ruled?: Gray;
   columns: number[];
   rows: number[];
   /** Where the corners of `image` sit in the photo, clockwise from the top left. */
@@ -302,9 +304,11 @@ function tableAt(photo: Gray, ink: number, isTight: (columns: number[], rows: nu
       }
     }
   };
+  const isTightForm = isTight(columns, rows);
+  const ruled = isTightForm ? { ...flat, data: flat.data.slice() } : undefined;
   erase(flatDown, columns, true);
-  erase(flatAcross, rows, false, isTight(columns, rows));
+  erase(flatAcross, rows, false, isTightForm);
 
   const found = isTilted ? quad.map((point) => beforeTurn(photo, tilt, point)) : quad;
-  return { image: flat, columns, rows, corners: found };
+  return { image: flat, ruled, columns, rows, corners: found };
 }
