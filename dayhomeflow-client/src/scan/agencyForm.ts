@@ -1,6 +1,6 @@
 import { prepareCell, usedWidth } from "./cells";
 import { isSure, plainText, readFormDropOff, readPickUp } from "./decode";
-import type { Reading } from "./decode";
+import type { Answer, Reading } from "./decode";
 import type { SheetEntry } from "./sheet";
 import { ownRows } from "./spill";
 import { SheetError } from "./table";
@@ -63,6 +63,9 @@ export const planColumns = (plan: FormPlan) => [
 export const filledDays = ({ amIn, amOut, pmIn, pmOut }: FormPlan) =>
   amIn.filter((cell, day) => Math.max(cell, amOut[day], pmIn[day], pmOut[day]) >= 0).length;
 
+/** The form asks for the exact time, so a lone hour usually means the minutes were missed. */
+const isExact = ({ text }: Answer) => text.replace(/\D/g, "").length >= 3;
+
 export function readAgencyForm(plan: FormPlan, readings: Reading[]): SheetEntry[] {
   checkDates(plan, readings);
   const entries: SheetEntry[] = [];
@@ -79,7 +82,7 @@ export function readAgencyForm(plan: FormPlan, readings: Reading[]): SheetEntry[
     const isMark = start?.value === "absent" || start?.value === "off";
 
     if (start && isMark && isOnlyMark) {
-      const isClear = start.confidence > 0.95 && start.stretch < 4;
+      const isClear = start.confidence > (start.value === "absent" ? 0.98 : 0.95) && start.stretch < 4;
       if (start.value === "off" && isClear) continue;
       // An unclear X is kept, so that a day in care can't quietly disappear.
       if (start.value === "absent") entry.absent = true;
@@ -90,8 +93,10 @@ export function readAgencyForm(plan: FormPlan, readings: Reading[]): SheetEntry[
 
     if (start && !isMark) entry.dropOff = start.value;
     if (end && end.value !== "absent" && end.value !== "off") entry.pickUp = end.value;
-    if (!start || isMark || !isSure(start, "dropOff")) entry.unclear.push("drop_off");
-    if (!end || !entry.pickUp || !isSure(end, "pickUp")) entry.unclear.push("pick_up");
+    if (!start || isMark || !isSure(start, "dropOff") || !isExact(start)) entry.unclear.push("drop_off");
+    // A morning time in the last column is more likely a misread afternoon one.
+    const isMorning = pmOut >= 0 && entry.pickUp < "12:00";
+    if (!end || !entry.pickUp || !isSure(end, "pickUp") || !isExact(end) || isMorning) entry.unclear.push("pick_up");
     // Two stays in one day, such as before and after school, don't fit in one record.
     if (pmIn >= 0 && amIn >= 0) entry.unclear.push("two_stays");
     entries.push(entry);
