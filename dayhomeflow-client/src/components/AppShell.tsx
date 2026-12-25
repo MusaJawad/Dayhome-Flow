@@ -1,4 +1,5 @@
-import { Link, Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
+import type { CSSProperties } from "react";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { endSession, getToken } from "../lib/session";
 import Logo from "./Logo";
 
@@ -12,6 +13,8 @@ const links = [
 
 function AppShell() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const at = links.findIndex(({ to }) => to === pathname);
 
   if (!getToken()) return <Navigate to="/login" replace />;
 
@@ -30,6 +33,7 @@ function AppShell() {
         </Link>
 
         <nav className="side-nav" aria-label="Main">
+          <span className="side-pill" aria-hidden="true" data-hidden={at < 0} style={{ "--at": Math.max(0, at) } as CSSProperties} />
           {links.map((link) => (
             <NavLink key={link.to} to={link.to}>
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d={link.icon} /></svg>
@@ -42,7 +46,7 @@ function AppShell() {
       </header>
 
       <main id="main" className="page" tabIndex={-1}>
-        <Outlet />
+        <div key={pathname} className="page-in"><Outlet /></div>
       </main>
     </div>
   );

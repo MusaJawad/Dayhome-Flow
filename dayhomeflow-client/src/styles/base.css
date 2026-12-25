@@ -17,6 +17,14 @@
   font: 400 1rem/1.55 var(--body);
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  interpolate-size: allow-keywords;
+
+  /* Quick to answer, soft to land. Every movement in the app uses these. */
+  --quick: 0.14s;
+  --calm: 0.26s;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -29,8 +37,9 @@ p { text-wrap: pretty; }
 a { color: var(--blue); text-underline-offset: 0.18em; }
 img { display: block; max-width: 100%; height: auto; }
 button, input { font: inherit; color: inherit; }
-button { cursor: pointer; }
+button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: 0.5; }
+button[aria-busy="true"] { cursor: progress; opacity: 1; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 [tabindex="-1"]:focus { outline: none; }
 
@@ -75,10 +84,26 @@ button:disabled { cursor: default; opacity: 0.5; }
   text-decoration: none;
   white-space: nowrap;
 }
-.button:hover:not(:disabled) { background: var(--blue-dark); }
+@media (hover: hover) { .button:hover:not(:disabled) { background: var(--blue-dark); } }
 .button-navy { background: var(--navy); }
-.button-navy:hover:not(:disabled) { background: #0b1833; }
+@media (hover: hover) { .button-navy:hover:not(:disabled) { background: #0b1833; } }
 .button-large { min-height: 3.35rem; padding-inline: 1.6rem; font-size: 1.125rem; }
+
+/* Presses in under a finger, and springs back when let go. */
+.button, .button-quiet, .icon-button { transition: transform var(--calm) var(--spring), background-color var(--quick), color var(--quick), opacity var(--quick); }
+.button:active:not(:disabled), .button-quiet:active:not(:disabled) { transform: scale(0.96); transition-duration: 0.06s, var(--quick), var(--quick), var(--quick); }
+.icon-button:active:not(:disabled) { transform: scale(0.88); transition-duration: 0.06s, var(--quick), var(--quick), var(--quick); }
+
+/* Idle, busy and done sit on top of each other, so the button keeps its width. */
+.has-faces { display: inline-grid; place-items: center; }
+.face { display: inline-flex; grid-area: 1 / 1; align-items: center; justify-content: center; gap: 0.55rem; visibility: hidden; opacity: 0; transform: translateY(0.35em); transition: opacity var(--quick), transform var(--calm) var(--ease), visibility 0s var(--quick); }
+[data-face="idle"] > .face-idle, [data-face="busy"] > .face-busy, [data-face="done"] > .face-done { visibility: visible; opacity: 1; transform: none; transition-delay: 0s; }
+
+.spinner { flex: none; width: 1.1em; height: 1.1em; border: 2.5px solid color-mix(in srgb, currentColor 30%, transparent); border-top-color: currentColor; border-radius: 50%; animation: spin 0.75s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+.tick { flex: none; width: 1.25em; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; animation: draw 0.35s 0.08s var(--ease) backwards; }
+@keyframes draw { from { stroke-dashoffset: 1; } }
+@keyframes appear { from { opacity: 0; transform: translateY(0.4rem); } }
 
 .button-quiet {
   min-height: 2.75rem;
@@ -90,7 +115,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   font-weight: 600;
   white-space: nowrap;
 }
-.button-quiet:hover:not(:disabled) { background: var(--mist); }
+@media (hover: hover) { .button-quiet:hover:not(:disabled) { background: var(--mist); } }
 .button-quiet.is-danger { color: var(--rust); }
 
 .icon-button {
@@ -104,7 +129,7 @@ button:disabled { cursor: default; opacity: 0.5; }
   border-radius: 8px;
   background: transparent;
 }
-.icon-button:hover:not(:disabled) { background: var(--mist); }
+@media (hover: hover) { .icon-button:hover:not(:disabled) { background: var(--mist); } }
 .icon-button svg, .side-nav svg {
   width: 1.25rem;
   fill: none;
@@ -126,8 +151,12 @@ button:disabled { cursor: default; opacity: 0.5; }
   border-radius: 8px;
   background: #fff;
   font-weight: 400;
+  transition: border-color var(--quick), box-shadow var(--quick);
 }
-.field input:focus { border-color: var(--blue); outline: 2px solid var(--blue); outline-offset: 0; }
+@media (hover: hover) { .field input:hover:not(:focus) { border-color: var(--navy); } }
+.field input:user-invalid { border-color: var(--rust); }
+.field input:focus { border-color: var(--blue); outline: 2px solid var(--blue); outline-offset: 0; box-shadow: 0 0 0 5px rgb(31 85 196 / 0.14); }
+.form-error, .form-note { animation: appear var(--calm) var(--ease); }
 .form-error { padding: 0.7rem 0.9rem; border-radius: 8px; background: var(--rust-soft); color: #8a2410; }
 .form-note { padding: 0.7rem 0.9rem; border-radius: 8px; background: var(--canola-soft); }
 .form-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; padding-top: 0.25rem; }
@@ -140,7 +169,11 @@ button:disabled { cursor: default; opacity: 0.5; }
   justify-content: center;
   pointer-events: none;
 }
-.toast { max-width: 32rem; padding: 0.8rem 1.2rem; border-radius: 8px; background: var(--navy); color: #fff; }
+/* Rises in, waits, then slips away just before it's removed. */
+.toast { display: flex; align-items: center; gap: 0.6rem; max-width: 32rem; padding: 0.8rem 1.2rem; border-radius: 8px; background: var(--navy); color: #fff; box-shadow: 0 10px 24px rgb(20 38 75 / 0.28); animation: toast-in 0.35s var(--spring), toast-out 0.2s calc(var(--stay) - 0.2s) ease-in forwards; }
+.toast .tick { color: var(--canola); animation-delay: 0.2s; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(1.25rem) scale(0.96); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(0.5rem); } }
 .toast-error { background: var(--rust); }
 
 @media (max-width: 46rem) {
@@ -153,7 +186,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 }
 
 .button-danger { background: var(--rust); }
-.button-danger:hover:not(:disabled) { background: #8a2410; }
+@media (hover: hover) { .button-danger:hover:not(:disabled) { background: #8a2410; } }
 .form-small { color: var(--ink-soft); font-size: 0.925rem; }
 
 /* Privacy and terms */
@@ -168,3 +201,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 .legal ul { padding-left: 1.2rem; list-style: disc; }
 .legal li + li { margin-top: 0.4rem; }
 .legal .legal-date { margin: 0.75rem 0 2rem; color: var(--ink-soft); }
+
+/* Folded sections open smoothly where the browser can. Elsewhere they just open. */
+details::details-content { height: 0; overflow: clip; opacity: 0; transition: height 0.3s var(--ease), opacity 0.25s, content-visibility 0.3s allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; }

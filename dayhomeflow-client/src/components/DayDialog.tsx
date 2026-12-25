@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import api, { errorText } from "../api/api";
 import { formatDay } from "../lib/dates";
 import type { AttendanceRecord } from "../types";
+import BusyButton from "./BusyButton";
 import Dialog from "./Dialog";
+import type { DialogHandle } from "./Dialog";
 import { useToast } from "./toastContext";
 
 type Props = {
@@ -18,24 +20,25 @@ type Props = {
 /** Add, correct or clear one child's record for one day. */
 function DayDialog({ childId, childName, date, record, onClose, onSaved }: Props) {
   const toast = useToast();
+  const dialog = useRef<DialogHandle>(null);
   const [wasPresent, setWasPresent] = useState(record?.wasPresent ?? true);
   const [dropOff, setDropOff] = useState(record?.dropOffTime?.slice(0, 5) ?? "");
   const [pickUp, setPickUp] = useState(record?.pickUpTime?.slice(0, 5) ?? "");
   const [notes, setNotes] = useState(record?.notes ?? "");
   const [error, setError] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
+  const [busy, setBusy] = useState<"" | "save" | "clear">("");
 
-  const run = async (action: () => Promise<unknown>, done: string, failed: string) => {
+  const run = async (kind: "save" | "clear", action: () => Promise<unknown>, done: string, failed: string) => {
     setError("");
-    setIsSaving(true);
+    setBusy(kind);
     try {
       await action();
       toast(done);
       onSaved();
-      onClose();
+      dialog.current?.close();
     } catch (err) {
       setError(errorText(err, failed));
-      setIsSaving(false);
+      setBusy("");
     }
   };
 
@@ -61,6 +64,7 @@ function DayDialog({ childId, childName, date, record, onClose, onSaved }: Props
     };
 
     void run(
+      "save",
       () => (record ? api.put(`/Attendance/${record.id}`, body) : api.post("/Attendance", body)),
       `${childName}'s day saved`,
       "Couldn't save this day. Try again."
@@ -68,7 +72,7 @@ function DayDialog({ childId, childName, date, record, onClose, onSaved }: Props
   };
 
   return (
-    <Dialog title={childName} onClose={onClose}>
+    <Dialog ref={dialog} title={childName} onClose={onClose}>
       <form className="form" onSubmit={save}>
         <p className="form-context">{formatDay(date)}</p>
 
@@ -105,16 +109,17 @@ function DayDialog({ childId, childName, date, record, onClose, onSaved }: Props
         {error && <p className="form-error" role="alert">{error}</p>}
 
         <div className="form-actions">
-          <button type="submit" className="button" disabled={isSaving}>
-            {isSaving ? "Saving" : "Save day"}
-          </button>
+          <BusyButton type="submit" isBusy={busy === "save"} busyLabel="Saving" disabled={busy !== ""}>
+            Save day
+          </BusyButton>
           {record && (
-            <button
-              type="button"
+            <BusyButton
               className="button-quiet is-danger"
-              disabled={isSaving}
+              isBusy={busy === "clear"}
+              disabled={busy !== ""}
               onClick={() =>
                 run(
+                  "clear",
                   () => api.delete(`/Attendance/${record.id}`),
                   `${childName}'s day cleared`,
                   "Couldn't clear this day. Try again."
@@ -122,7 +127,7 @@ function DayDialog({ childId, childName, date, record, onClose, onSaved }: Props
               }
             >
               Clear day
-            </button>
+            </BusyButton>
           )}
         </div>
       </form>

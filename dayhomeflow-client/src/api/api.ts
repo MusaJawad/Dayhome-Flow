@@ -1,4 +1,5 @@
 import axios from "axios";
+import { forgetAll } from "../lib/cache";
 import { endSession, getToken } from "../lib/session";
 
 const api = axios.create({
@@ -16,7 +17,10 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.config.method !== "get") forgetAll();
+    return response;
+  },
   (error) => {
     // A 401 while logged in means the session ran out. A 401 without a token is
     // a wrong password, which the login form explains itself.
@@ -28,6 +32,9 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/** The server sleeps between visits. Any request wakes it, so ask early while someone is still typing. */
+export const wakeServer = () => void api.get("/Scans/status").catch(() => {});
 
 /** Turns any API failure into one sentence we can show. */
 export function errorText(error: unknown, fallback: string): string {

@@ -19,6 +19,8 @@
 .stage::before { content: ""; display: block; padding-top: 90.625%; } /* The shape of the photo, or taller beside a long panel. */
 .stage-inner { position: absolute; left: 0; transform-origin: 0 0; }
 .stage-photo { position: absolute; inset: 0; transform-origin: 0 0; transition: opacity 0.4s; }
+.stage-photo canvas { opacity: 0; transition: opacity 0.4s; }
+.stage[data-loaded="true"] .stage-photo canvas { opacity: 1; }
 .stage-photo canvas, .stage-photo svg { position: absolute; inset: 0; display: block; }
 .stage[data-view="2"] .stage-photo, .stage[data-view="3"] .stage-photo, .stage[data-view="4"] .stage-photo { opacity: 0; }
 .stage-empty { fill: rgb(255 203 46 / 0.4); stroke: #f0a800; stroke-width: 6; animation: beckon 1.3s ease-in-out infinite alternate; }
@@ -57,17 +59,17 @@
 /* The controls */
 .scan-panel { display: flex; flex: 0 0 26rem; flex-direction: column; min-width: 0; padding: 0.75rem 1.5rem 1.1rem; }
 .scan-steps { display: flex; justify-content: space-between; margin-inline: -0.4rem; border-bottom: 1px solid #334770; }
-.scan-steps button { min-height: 2.9rem; padding: 0.4rem; border: 0; border-bottom: 3px solid transparent; background: none; color: #c5d2ec; font-weight: 600; }
+.scan-steps button { transition: color var(--quick), border-color var(--calm), opacity var(--calm); min-height: 2.9rem; padding: 0.4rem; border: 0; border-bottom: 3px solid transparent; background: none; color: #c5d2ec; font-weight: 600; }
 .scan-steps button[aria-current] { border-color: var(--canola); color: #fff; }
-.scan-step { display: flex; flex: 1; flex-direction: column; padding: 1.5rem 0 1.25rem; }
+.scan-step { animation: appear var(--calm) var(--ease); display: flex; flex: 1; flex-direction: column; padding: 1.5rem 0 1.25rem; }
 .scan-step h3 { font-size: 1.65rem; font-weight: 700; }
 .scan-step > p { margin-top: 0.4rem; color: #c5d2ec; }
 .scan-step .button { background: var(--canola); color: var(--navy); }
-.scan-step .button:hover:not(:disabled) { background: #ffdb6e; }
+@media (hover: hover) { .scan-step .button:hover:not(:disabled) { background: #ffdb6e; } }
 .scan-step > .button { margin-top: auto; }
 .scan-step .button-quiet { color: #fff; }
-.scan-step .button-quiet:hover:not(:disabled) { background: #26396180; }
-.scan-row { display: flex; justify-content: space-between; margin: 0.35rem -0.75rem 1.25rem; }
+@media (hover: hover) { .scan-step .button-quiet:hover:not(:disabled) { background: #26396180; } }
+.scan-demo .scan-row { display: flex; justify-content: space-between; margin: 0.35rem -0.75rem 1.25rem; }
 .scan-step .scan-error { margin: 0 0 1rem; padding: 0.7rem 0.9rem; border-radius: 8px; background: var(--rust-soft); color: #8a2410; }
 .pad { position: relative; width: 100%; max-width: 30rem; margin: 1.1rem auto 0; aspect-ratio: 320 / 125; border-radius: 6px; background: #fffdf6; box-shadow: inset 0 0 0 2px var(--canola); }
 .pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }

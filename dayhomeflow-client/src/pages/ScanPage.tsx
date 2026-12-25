@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api, { errorText } from "../api/api";
+import BusyButton from "../components/BusyButton";
+import { PhotoProgress, ScanSteps } from "../components/ScanProgress";
 import ScanReview from "../components/ScanReview";
+import Tick from "../components/Tick";
 import { useToast } from "../components/toastContext";
 import { addDays, formatDay, todayKey } from "../lib/dates";
-import { MODEL_VERSION, scanPhoto } from "../scan/scanPhoto";
+import type { ScanProgress } from "../scan/reader.worker";
+import { MODEL_VERSION, openReader } from "../scan/scanPhoto";
+import type { Reader } from "../scan/scanPhoto";
 import { entryDate } from "../scan/sheet";
 import type { SheetKind, SheetReading } from "../scan/sheet";
 import type { Child, ScanResult } from "../types";
@@ -35,30 +40,58 @@ function ScanPage() {
   const [start, setStart] = useState("");
   const [result, setResult] = useState<ScanResult | null>(null);
   const [busy, setBusy] = useState<"" | "reading" | "checking">("");
+  const [progress, setProgress] = useState<ScanProgress | null>(null);
   const [error, setError] = useState("");
+  const reader = useRef<Reader | null>(null);
+  const list = useRef<Promise<Child[]> | null>(null);
+  const turn = useRef(0);
 
   // Free the photo from memory once it is replaced or the page closes.
   useEffect(() => () => void (photo && URL.revokeObjectURL(photo.url)), [photo]);
+
+  const closeReader = () => {
+    reader.current?.close();
+    reader.current = null;
+  };
+  useEffect(() => closeReader, []);
+
+  const getList = () => {
+    const asked = api.get<Child[]>("/Children/active").then(({ data }) => data);
+    asked.catch(() => (list.current = null));
+    return (list.current = asked);
+  };
+
+  /** Everything the reading needs, fetched while the photo is still being taken. */
+  const getReady = () => {
+    (reader.current ??= openReader()).warm();
+    void getList();
+  };
 
   const readPhoto = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
+    const mine = ++turn.current;
     setPhoto({ file, url: URL.createObjectURL(file) });
     setRead(null);
     setError("");
+    setProgress(null);
     setBusy("reading");
     try {
       const began = performance.now();
-      const { data } = await api.get<Child[]>("/Children/active");
-      const sheet = await scanPhoto(file, data.map((child) => ({ first: child.firstName, last: child.lastName })));
+      const children = await (list.current ?? getList());
+      if (mine !== turn.current) return;
+      reader.current ??= openReader();
+      const sheet = await reader.current.read(file, children.map((child) => ({ first: child.firstName, last: child.lastName })), setProgress);
       setRead({ sheet, durationMs: Math.round(performance.now() - began) });
       setStart(likelyStart(sheet.kind));
-    } catch (err) {
-      setError(errorText(err, err instanceof Error ? err.message : "This photo couldn't be read. Try a clearer one."));
-    } finally {
       setBusy("");
+    } catch (err) {
+      if (mine !== turn.current) return;
+      closeReader();
+      setBusy("");
+      setError(errorText(err, err instanceof Error ? err.message : "This photo couldn't be read. Try a clearer one."));
     }
   };
 
@@ -96,7 +129,12 @@ function ScanPage() {
     }
   };
 
+  /** Also stops a reading that's under way. */
   const restart = () => {
+    turn.current++;
+    if (busy === "reading") closeReader();
+    setBusy("");
+    setProgress(null);
     setResult(null);
     setRead(null);
     setPhoto(null);
@@ -127,7 +165,7 @@ function ScanPage() {
 
   const picker = (
     <label className={photo ? "button-quiet scan-file" : "button button-large scan-file"}>
-      <input type="file" accept="image/*" onChange={readPhoto} />
+      <input type="file" accept="image/*" onClick={getReady} onChange={readPhoto} />
       {photo ? "Use another photo" : "Take or choose a photo"}
     </label>
   );
@@ -141,49 +179,56 @@ function ScanPage() {
         </div>
       </header>
 
-      <div className="scan-start">
-        {photo && <img className={busy === "reading" ? "scan-preview is-reading" : "scan-preview"} src={photo.url} alt="Your photo of the sheet" />}
-        {error && <p className="form-error" role="alert">{error}</p>}
-        {busy === "reading" && <p className="scan-progress" role="status">Reading the sheet on this device. The first time takes longer.</p>}
+      <div className={photo ? "scan-start has-photo" : "scan-start"}>
+        {photo && <PhotoProgress key={photo.url} url={photo.url} progress={progress} isReading={busy === "reading"} />}
+        <div className="scan-side">
+          {error && <p className="form-error" role="alert">{error}</p>}
+          {busy === "reading" && (
+            <>
+              <ScanSteps progress={progress} />
+              <button type="button" className="button-quiet scan-cancel" onClick={restart}>Cancel</button>
+            </>
+          )}
 
-        {read && (
-          <form className="scan-when" onSubmit={check}>
-            <p role="status"><strong>{read.sheet.entries.length} {read.sheet.entries.length === 1 ? "entry" : "entries"} found.</strong></p>
-            <label className="field">
-              {questions[read.sheet.kind]}
-              <input
-                type={read.sheet.kind === "month" ? "month" : "date"}
-                value={start}
-                max={read.sheet.kind === "month" ? todayKey().slice(0, 7) : todayKey()}
-                required
-                pattern={read.sheet.kind === "month" ? "\\d{4}-\\d{2}" : undefined}
-                placeholder={read.sheet.kind === "month" ? "2026-12" : undefined}
-                onChange={(event) => setStart(event.target.value)}
-              />
-            </label>
-            {read.sheet.kind === "week" && start && (
-              <p className="form-small">{formatDay(start)} to {formatDay(addDays(start, read.sheet.days - 1))}</p>
-            )}
-            <button type="submit" className="button button-large" disabled={busy !== "" || !start}>
-              {busy === "checking" ? "Checking" : "Check the reading"}
-            </button>
-          </form>
-        )}
+          {read && (
+            <form className="scan-when" onSubmit={check}>
+              <p role="status" className="scan-found"><Tick /><strong>{read.sheet.entries.length} {read.sheet.entries.length === 1 ? "entry" : "entries"} found.</strong></p>
+              <label className="field">
+                {questions[read.sheet.kind]}
+                <input
+                  type={read.sheet.kind === "month" ? "month" : "date"}
+                  value={start}
+                  max={read.sheet.kind === "month" ? todayKey().slice(0, 7) : todayKey()}
+                  required
+                  pattern={read.sheet.kind === "month" ? "\\d{4}-\\d{2}" : undefined}
+                  placeholder={read.sheet.kind === "month" ? "2026-12" : undefined}
+                  onChange={(event) => setStart(event.target.value)}
+                />
+              </label>
+              {read.sheet.kind === "week" && start && (
+                <p className="form-small">{formatDay(start)} to {formatDay(addDays(start, read.sheet.days - 1))}</p>
+              )}
+              <BusyButton type="submit" className="button button-large" isBusy={busy === "checking"} busyLabel="Checking" disabled={busy !== "" || !start}>
+                Check the reading
+              </BusyButton>
+            </form>
+          )}
 
-        {busy === "" && (
-          <>
-            <div className="scan-actions">{picker}</div>
-            {!read && (
-              <>
-                <p className="scan-tip">
-                  Lay the sheet flat in good light and fit all of it in the photo. It can be the agency's
-                  monthly form for one child, or any ruled sheet with names down the left. <Link to="/sheet">Print a sheet that reads well</Link>
-                </p>
-                <p className="form-small">The photo is read on this device and never uploaded. <Link to="/privacy">Privacy policy</Link></p>
-              </>
-            )}
-          </>
-        )}
+          {busy === "" && (
+            <>
+              <div className="scan-actions">{picker}</div>
+              {!read && (
+                <>
+                  <p className="scan-tip">
+                    Lay the sheet flat in good light and fit all of it in the photo. It can be the agency's
+                    monthly form for one child, or any ruled sheet with names down the left. <Link to="/sheet">Print a sheet that reads well</Link>
+                  </p>
+                  <p className="form-small">The photo is read on this device and never uploaded. <Link to="/privacy">Privacy policy</Link></p>
+                </>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </>
   );

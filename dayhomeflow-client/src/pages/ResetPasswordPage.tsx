@@ -3,6 +3,8 @@ import type { SyntheticEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import api, { errorText } from "../api/api";
 import AuthLayout from "../components/AuthLayout";
+import BusyButton from "../components/BusyButton";
+import { SlowNote } from "../components/Loading";
 import PasswordField from "../components/PasswordField";
 import { endSession } from "../lib/session";
 
@@ -36,9 +38,10 @@ function ResetPasswordPage() {
           <>
             <PasswordField label="New password (8 characters or more)" isNew />
             {error && <p className="form-error" role="alert">{error}</p>}
-            <button type="submit" className="button button-large" disabled={isSaving}>
-              {isSaving ? "Saving" : "Change password"}
-            </button>
+            <BusyButton type="submit" className="button button-large" isBusy={isSaving} busyLabel="Saving">
+              Change password
+            </BusyButton>
+            <SlowNote isWaiting={isSaving} />
           </>
         ) : (
           <p>This link is incomplete. Open it again from the email, or ask for a new one.</p>

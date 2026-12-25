@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MODEL_FACTS, openReader } from "../../scan/scanPhoto";
-import type { TracedReading } from "../../scan/scanPhoto";
+import type { Reader, TracedReading } from "../../scan/scanPhoto";
+import type { ScanProgress } from "../../scan/reader.worker";
+import BusyButton from "../BusyButton";
 import { photoPrivacy, scannerCode } from "../../lib/site";
 import { doubtsIn, findingsIn, hoursBetween, clock } from "./findings";
 import type { Finding } from "./findings";
@@ -18,7 +20,13 @@ const [WRITE, FLATTEN, CUT, READ, CHECK] = [0, 1, 2, 3, 4];
 /** How long a step plays before the next one starts by itself. Reading and checking wait for the visitor. */
 const PLAY_MS: Record<number, number> = { [FLATTEN]: 2700, [CUT]: 2300 };
 
-type Reader = ReturnType<typeof openReader>;
+/** What the button says while the sheet is read. */
+function describe(progress: ScanProgress | null) {
+  if (progress?.step === "find") return "Finding the table";
+  if (progress?.step === "read" && progress.total > 0) return `Reading box ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`;
+  if (progress?.download !== undefined && progress.download < 1) return `Getting the reader, ${Math.round(progress.download * 100)}%`;
+  return "Getting ready";
+}
 
 const loadSheet = () =>
   new Promise<HTMLImageElement>((resolve, reject) => {
@@ -46,6 +54,9 @@ function ScanDemo({ signUpTo }: { signUpTo: string }) {
   const [view, setView] = useState(WRITE);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isReading, setIsReading] = useState(false);
+  /** "Write one for me" is still writing, so there's only half a time to read. */
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [progress, setProgress] = useState<ScanProgress | null>(null);
   const [error, setError] = useState("");
   const [result, setResult] = useState<TracedReading | null>(null);
   const [picked, setPicked] = useState<Finding | null>(null);
@@ -96,11 +107,12 @@ function ScanDemo({ signUpTo }: { signUpTo: string }) {
   const warmUp = () => {
     if (isWarm.current || !canvas.current || !sheet) return;
     isWarm.current = true;
-    toPhoto(canvas.current).then((photo) => getReader().read(photo, kids)).catch(() => (isWarm.current = false));
+    toPhoto(canvas.current).then((photo) => getReader().readWithTrace(photo, kids)).catch(() => (isWarm.current = false));
   };
 
   const change = (next: Stroke[]) => {
     window.clearInterval(drawing.current);
+    setIsDrawing(false);
     setStrokes(next);
     setError("");
     // What was read before no longer matches the sheet.
@@ -119,10 +131,13 @@ function ScanDemo({ signUpTo }: { signUpTo: string }) {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return change(whole);
     let count = 0;
     change([]);
+    setIsDrawing(true);
     drawing.current = window.setInterval(() => {
       count += 2;
       setStrokes(upTo(count));
-      if (count >= length) window.clearInterval(drawing.current);
+      if (count < length) return;
+      window.clearInterval(drawing.current);
+      setIsDrawing(false);
     }, 24);
   };
 
@@ -133,11 +148,12 @@ function ScanDemo({ signUpTo }: { signUpTo: string }) {
       return setView(FLATTEN);
     }
     setError("");
+    setProgress(null);
     setIsReading(true);
     // On a phone the sheet may have scrolled out of sight above the pad.
     if (section.current && section.current.getBoundingClientRect().top < 0) section.current.scrollIntoView({ block: "start" });
     try {
-      setResult(await getReader().read(await toPhoto(canvas.current), kids));
+      setResult(await getReader().readWithTrace(await toPhoto(canvas.current), kids, setProgress));
       setPicked(null);
       setAnswers({});
       setSettled([]);
@@ -187,7 +203,8 @@ function ScanDemo({ signUpTo }: { signUpTo: string }) {
         findings={findings}
         selected={selected}
         onSelect={setPicked}
-        isWaiting={view === WRITE && strokes.length === 0}
+        isLoaded={sheet !== null}
+        isWaiting={sheet !== null && view === WRITE && strokes.length === 0}
       >
         <div className="stage-invoice" inert={view !== CHECK}>
           <header><strong>Educator invoice</strong><span>November 2026</span></header>
@@ -234,9 +251,9 @@ function ScanDemo({ signUpTo }: { signUpTo: string }) {
               <button type="button" className="button-quiet" disabled={strokes.length === 0 || isReading} onClick={() => change([])}>Clear</button>
             </div>
             {error && <p className="scan-error" role="alert">{error}</p>}
-            <button type="button" className="button button-large" disabled={!sheet || strokes.length === 0 || isReading} onClick={readSheet}>
-              {isReading ? "Reading" : "Read the sheet"}
-            </button>
+            <BusyButton className="button button-large" isBusy={isReading} busyLabel={describe(progress)} disabled={!sheet || strokes.length === 0 || isDrawing} onClick={readSheet}>
+              Read the sheet
+            </BusyButton>
           </div>
         )}
 

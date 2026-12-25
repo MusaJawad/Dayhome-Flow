@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import AppShell from "./components/AppShell";
+import PageEffects from "./components/PageEffects";
 import { ToastProvider } from "./components/Toast";
 import AttendancePage from "./pages/AttendancePage";
 import AuthPage from "./pages/AuthPage";
@@ -18,6 +19,7 @@ import TodayPage from "./pages/TodayPage";
 function App() {
   return (
     <BrowserRouter>
+      <PageEffects />
       <ToastProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />

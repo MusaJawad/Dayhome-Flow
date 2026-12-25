@@ -14,6 +14,8 @@ type Props = {
   findings: Finding[];
   selected: Finding | undefined;
   onSelect: (finding: Finding) => void;
+  /** The sample sheet has arrived. */
+  isLoaded: boolean;
   isWaiting: boolean;
   children: ReactNode;
 };
@@ -41,7 +43,7 @@ function inkPicture({ trace }: TracedReading): string {
   return `url(${canvas.toDataURL()})`;
 }
 
-function Stage({ canvas, view, result, findings, selected, onSelect, isWaiting, children }: Props) {
+function Stage({ canvas, view, result, findings, selected, onSelect, isLoaded, isWaiting, children }: Props) {
   const frame = useRef<HTMLDivElement>(null);
   const photo = useRef<HTMLDivElement>(null);
   const flatness = useRef(0);
@@ -92,7 +94,7 @@ function Stage({ canvas, view, result, findings, selected, onSelect, isWaiting, 
   const picture = useMemo(() => (result ? inkPicture(result) : ""), [result]);
 
   return (
-    <div className="stage" ref={frame} data-view={view}>
+    <div className="stage" ref={frame} data-view={view} data-loaded={isLoaded}>
       <div className="stage-inner" style={{ width: PHOTO.width, height: PHOTO.height, top: fit.top, transform: `scale(${fit.scale})` }} inert={view === 4}>
         <div className="stage-photo" ref={photo}>
           <canvas ref={canvas} width={PHOTO.width} height={PHOTO.height} role="img" aria-label="A photo of a handwritten sign-in sheet for five children" />
