@@ -119,13 +119,18 @@ function thinInk(page: Gray, ink: number): Gray {
  * Looks at several cutoffs and keeps the fullest grid, because a faint line missed in one could make
  * the sheet look like a different form.
  */
-export function findTable(photo: Gray, isUsable: (columns: number[]) => boolean): Table {
+export function findTable(
+  photo: Gray,
+  isUsable: (columns: number[]) => boolean,
+  /** True for forms whose rows are so tight that writing always crosses the lines between them. */
+  isTight: (columns: number[], rows: number[]) => boolean = () => false
+): Table {
   const page = flatten(photo);
   let problem: unknown;
   let best: Table | null = null;
   for (const ink of INK_LEVELS) {
     try {
-      const table = tableAt(page, ink);
+      const table = tableAt(page, ink, isTight);
       if (table.rows.length > 2 && isUsable(table.columns)) {
         const isFuller =
           !best ||
@@ -177,7 +182,7 @@ function trimOutline(edges: number[], across: number[], hasInk: (along: number, 
   return [first, last];
 }
 
-function tableAt(photo: Gray, ink: number): Table {
+function tableAt(photo: Gray, ink: number, isTight: (columns: number[], rows: number[]) => boolean): Table {
   let page = photo;
   const tilt = findTilt(thinInk(page, ink));
   const isTilted = Math.abs(tilt) > 0.3;
@@ -262,7 +267,8 @@ function tableAt(photo: Gray, ink: number): Table {
 
   // Erase the lines, but only near where they belong, so tall strokes of handwriting survive.
   // Pale stretches that weren't recognized as a line are filled in from the parts on either side.
-  const erase = (lines: Gray, positions: number[], vertical: boolean) => {
+  const isDark = (i: number) => flat.data[i] < 185;
+  const erase = (lines: Gray, positions: number[], vertical: boolean, keepsCrossings = false) => {
     const [count, length] = vertical ? [width, height] : [height, width];
     const at = (j: number, k: number) => (vertical ? k * width + j : j * width + k);
     for (const p of positions) {
@@ -280,12 +286,21 @@ function tableAt(photo: Gray, ink: number): Table {
         while (next < seen.length - 1 && seen[next].k < k) next++;
         const [a, b] = [seen[Math.max(0, next - 1)], seen[next]];
         const near = Math.abs(a.k - k) < Math.abs(b.k - k) ? a : b;
-        for (let j = Math.max(0, near.from - 1); j <= Math.min(count - 1, near.to + 1); j++) flat.data[at(j, k)] = 250;
+        let [from, to] = [Math.max(0, near.from - 1), Math.min(count - 1, near.to + 1)];
+        if (keepsCrossings) {
+          // A stroke carries on past the line, so leave the half of the line that it runs into.
+          const middle = Math.round((from + to) / 2);
+          const isAbove = from > 0 && isDark(at(from, k)) && isDark(at(from - 1, k));
+          const isBelow = to < count - 1 && isDark(at(to, k)) && isDark(at(to + 1, k));
+          if (isAbove) from = middle + 1;
+          if (isBelow) to = isAbove ? middle : middle - 1;
+        }
+        for (let j = from; j <= to; j++) flat.data[at(j, k)] = 250;
       }
     }
   };
   erase(flatDown, columns, true);
-  erase(flatAcross, rows, false);
+  erase(flatAcross, rows, false, isTight(columns, rows));
 
   const found = isTilted ? quad.map((point) => beforeTurn(photo, tilt, point)) : quad;
   return { image: flat, columns, rows, corners: found };

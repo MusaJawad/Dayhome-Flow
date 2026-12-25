@@ -176,8 +176,8 @@ function ScanPage() {
             {!read && (
               <>
                 <p className="scan-tip">
-                  Lay the sheet flat in good light and fit all of it in the photo. It needs ruled lines, with names down the
-                  left. <Link to="/sheet">Print a sheet that reads well</Link>
+                  Lay the sheet flat in good light and fit all of it in the photo. It can be the agency's
+                  monthly form for one child, or any ruled sheet with names down the left. <Link to="/sheet">Print a sheet that reads well</Link>
                 </p>
                 <p className="form-small">The photo is read on this device and never uploaded. <Link to="/privacy">Privacy policy</Link></p>
               </>

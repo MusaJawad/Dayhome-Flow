@@ -170,6 +170,8 @@ function timeOptions(first: number, last: number, isUsual: (time: string) => boo
 
 const markWords = new Lexicon(marks);
 const dropOffs = new Lexicon([...timeOptions(5, 13, usual.dropOff), ...marks]);
+/** The agency's form has a mark on every day without times: A for absent, X for not booked, U for closed. */
+const formDropOffs = new Lexicon([...timeOptions(5, 13, usual.dropOff), ...say("absent", 0, "a"), ...say("off", 0, "x", "u")]);
 const pickUps = new Lexicon([...timeOptions(11, 20, usual.pickUp), ...marks]);
 const hours = new Lexicon([
   ...Array.from({ length: 56 }, (_, i) => (i + 1) / 4).flatMap((n) => {
@@ -180,6 +182,7 @@ const hours = new Lexicon([
 ]);
 
 export const readDropOff = (reading: Reading) => choose(reading, dropOffs);
+export const readFormDropOff = (reading: Reading) => choose(reading, formDropOffs);
 export const readPickUp = (reading: Reading) => choose(reading, pickUps);
 export const readHours = (reading: Reading) => choose(reading, hours);
 export const readMark = (reading: Reading) => choose(reading, markWords);
