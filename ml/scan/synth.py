@@ -23,8 +23,9 @@ gurpreet simran harpreet jasleen manpreet dilshan priya rohan kiran tariq bilal 
 MORE_LAST = """rahim rahman noor haddad singh kaur gill dhillon sidhu khan ahmed ali hussain malik patel sharma
 nguyen tran pham le wong chan chen li wang zhang kim park garcia silva santos reyes cruz petrov novak olsen
 boateng mensah okafor adeyemi osei tremblay gagnon roy cote macdonald oconnor""".split()
+TIGHT = 0.3  # Share of cells from forms with rows as short as the writing.
 ABSENT = ["absent", "abs", "a", "away", "sick", "absent", "a"]
-OFF = ["x", "x", "off", "closed", "-"]
+OFF = ["x", "x", "x", "off", "closed", "-", "u"]
 
 
 class Writers:
@@ -293,8 +294,72 @@ def draw(rng, w):
     return (from_letters(text, w, rng) if r < 0.68 else from_font(text, w, rng)), text
 
 
-def make_cell(rng, w, drawn=None):
+def form_text(rng):
+    """What goes in one box of the agency's monthly form: a time to the nearest five minutes, or a mark."""
+    if rng.random() < 0.2:
+        return str(rng.choice(["a", "x", "u"], p=[0.35, 0.4, 0.25]))
+    hour, minute = int(rng.integers(6, 19)), int(rng.integers(0, 12)) * 5 if rng.random() < 0.85 else int(rng.integers(0, 60))
+    return f"{hour % 12 or 12}{rng.choice([':', '.', '-', ''], p=[0.82, 0.08, 0.04, 0.06])}{minute:02}"
+
+
+def in_tight_row(ink, rng, w):
+    """A box from a form whose rows are as short as the writing. The lines above and below cut into it, and the
+    rows on either side run in. The app then separates them, so this follows ownRows and the erasing in table.ts."""
+    ih, iw = ink.shape
+    row = max(12, int(ih * rng.uniform(0.78, 1.25)))
+    pad = int(iw * rng.uniform(0.05, 0.5)) + 4
+    page = np.zeros((row * 3, iw + 2 * pad), np.uint8)
+    own = np.zeros_like(page)
+
+    def write(page, what, middle, left):
+        top = int(middle - len(what) / 2 + rng.normal(0, 0.09) * row)
+        a, b = max(0, top), min(len(page), top + len(what))
+        c, d = max(0, left), min(page.shape[1], left + what.shape[1])
+        if b > a and d > c:
+            page[a:b, c:d] = np.maximum(page[a:b, c:d], what[a - top:b - top, c - left:d - left])
+
+    for middle in (row * 0.5, row * 2.5):
+        if rng.random() < 0.75:
+            near = trim(from_letters(form_text(rng), w, rng))
+            if near is not None:
+                tall = max(8, int(ih * rng.uniform(0.85, 1.15)))
+                near = cv2.resize(near, (max(4, int(near.shape[1] * tall / len(near))), tall), interpolation=cv2.INTER_AREA)
+                write(page, near, middle, int(pad + rng.uniform(-0.25, 0.4) * iw))
+    write(own, ink, row * 1.5, pad)
+    page = np.maximum(page, own)
+
+    # Erase both lines, leaving the half that a stroke runs into.
+    half = max(1, round(ih * rng.uniform(0.025, 0.075)))
+    for line in (row, row * 2):
+        above, below = page[line - half - 1] > 65, page[line + half] > 65
+        page[line - half:line][:, ~above] = 0
+        page[line:line + half][:, ~below] = 0
+
+    # A stroke belongs to the row holding most of it. Rows that run together are split at the line.
+    count, labels, _, _ = cv2.connectedComponentsWithStats((page > 65).astype(np.uint8), connectivity=8)
+    shares = np.stack([np.bincount(labels[r * row:(r + 1) * row].ravel(), minlength=count) for r in range(3)])
+    owner = shares.argmax(0)
+    owner[np.sort(shares, 0)[1] > shares.sum(0) * 0.3] = -1
+    owner[0] = -1
+    whose = owner[labels]
+    inside = np.zeros(page.shape, bool)
+    inside[row:row * 2] = True
+    page[~((whose == 1) | ((whose == -1) & inside))] = 0
+    ys = np.flatnonzero((whose == 1).any(1))
+    top, bottom = (min(row, ys[0] - 2), max(row * 2, ys[-1] + 3)) if len(ys) else (row, row * 2)
+    page = page[max(0, top):bottom]
+    if ((page > 65) & (own[max(0, top):bottom] > 65)).sum() < 0.8 * (ink > 65).sum():
+        return None  # Too much was cut off to still say what it was.
+    return page
+
+
+def make_cell(rng, w, drawn=None, tight=None):
     """One practice cell and its text, or None if the writing got lost."""
+    if tight is None:
+        tight = drawn is None and rng.random() < TIGHT
+    if tight and drawn is None and rng.random() < 0.7:
+        text = form_text(rng)
+        drawn = (from_letters if rng.random() < 0.7 else from_font)(text, w, rng), text
     ink, text = drawn or draw(rng, w)
     ink = trim(ink)
     if ink is None:
@@ -305,6 +370,10 @@ def make_cell(rng, w, drawn=None):
     if ink is None:
         return None
     ih, iw = ink.shape
+
+    if tight:
+        cell = in_tight_row(ink, rng, w)
+        return None if cell is None else photograph(cell.astype(np.float32), ih, text, rng)
 
     # Place it in a box, a little off center. Small boxes leave little room.
     ch, cw = int(ih * rng.uniform(1.12, 3)), int(iw * rng.uniform(1.04, 2)) + 8
@@ -331,8 +400,12 @@ def make_cell(rng, w, drawn=None):
     if rng.random() < 0.12:  # A gap where a removed line crossed the writing.
         gx = int(rng.integers(0, cw))
         cell[:, gx:gx + int(rng.integers(1, 5))] = 0
+    return photograph(cell, ih, text, rng)
 
-    # Photographed from near or far: the writing ends up 11 to 60 pixels tall.
+
+def photograph(cell, ih, text, rng):
+    """The camera, the paper and the app's own clean-up. The writing ends up 11 to 60 pixels tall."""
+    ch, cw = cell.shape
     shrink = min(1.0, float(np.exp(rng.uniform(np.log(11), np.log(60)))) / ih)
     cell = cv2.resize(cell, (max(6, int(cw * shrink)), max(6, int(ch * shrink))), interpolation=cv2.INTER_AREA)
     if rng.random() < 0.65:
@@ -370,7 +443,7 @@ def make_many(rng, writers, count):
 if __name__ == "__main__":  # A quick look at what the model is given: writes practice.png.
     rng, w, rows = np.random.default_rng(), Writers("train"), []
     while len(rows) < 80:
-        if cell := make_cell(rng, w):
+        if cell := make_cell(rng, w, tight=len(rows) >= 40):
             image = cv2.copyMakeBorder(255 - cell[0], 2, 14, 2, 2, cv2.BORDER_CONSTANT, value=255)
             cv2.putText(image, cell[1], (4, 52), 0, 0.4, 90, 1, cv2.LINE_AA)
             rows.append(image)

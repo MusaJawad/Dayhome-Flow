@@ -200,6 +200,52 @@ def monthly(name, seed, kids=KIDS, real=False, pencil=False, **photo):
     s.save(name, **photo)
 
 
+def agency(name, seed, kids=KIDS, real=False, pencil=False, **photo):
+    """The agency's monthly form: one child, with days 1 to 31 down the side in rows as short as the writing."""
+    s = Sheet(seed, (1820, 1780), kids, real, pencil)
+    first, last = kids[0]
+    s.printed(60, 30, "CHILD'S MONTHLY RECORD", 34)
+    s.printed(1000, 60, "Child's name:")
+    s.written(1170, 30, f"{first} {last}", 46)
+    left, top, row = 60, 190, 47
+    xs = [left + round(1700 * x) for x in (0, 0.253, 0.294, 0.419, 0.54, 0.644, 0.752, 0.866, 1)]
+    ys = [top + row * i for i in range(33)]
+    s.grid(xs, ys)
+    for x, text in zip(xs[1:], ["DATE", "A.M. IN", "A.M. OUT", "Initials", "P.M. IN", "P.M. OUT", "Initials"]):
+        s.printed(x + 6, top + 12, text, 20)
+    for i, text in {1: "DIRECTIONS", 3: "note the exact time", 4: "the child arrives", 9: "parent to initial", 18: "SYMBOLS", 19: "A - child is away", 23: "X - not scheduled", 27: "U - educator closed"}.items():
+        s.printed(left + 10, ys[i] + 11, text, 20)
+    size, shift = s.rng.randint(44, 62), s.rng.randint(-8, 6)  # One person's size, and how high they sit on the line.
+
+    def initials(x, y):
+        s.written(x + 25, y - 8, "".join(s.rng.choice("abcdehjklmnrst") for _ in range(2)).upper() if not real else s.rng.choice(["ks", "mt", "rb"]), 50)
+        if s.rng.random() < 0.6:
+            s.pen.arc((x + 15, y - 12, x + 105, y + row + 14), 0, 340, fill=s.ink, width=3)
+
+    for day in range(1, 32):
+        y = ys[day]
+        s.printed(xs[1] + 22, y + 11, str(day), 22)
+        at = y + shift + (row - round(size * 0.72)) // 2 - 10
+        weekend = calendar.weekday(YEAR, 12, day) > 4
+        roll = s.rng.random()
+        mark = "x" if weekend else "a" if roll < 0.08 else "u" if roll < 0.12 else "x" if roll < 0.16 else ""
+        if mark:
+            s.written(xs[2] + s.rng.randint(20, 110), at, mark if s.rng.random() < 0.3 and not real else mark.upper() if not real else mark, size)
+            if mark == "a":
+                s.day(first, first, day, absent=True)
+            continue
+        if roll > 0.96:
+            continue  # Left blank.
+        times = s.rng.choice(range(7 * 60, 10 * 60 + 35, 5)), s.rng.choice(range(15 * 60, 17 * 60 + 45, 5))
+        if s.rng.random() < 0.1:
+            times = times[0], s.rng.choice(range(12 * 60, 15 * 60, 5))
+        for x, box, minutes in zip((xs[2], xs[6]), (3, 7), times):
+            s.written(x + s.rng.randint(0, 25), at, f"{minutes // 60 % 12 or 12}:{minutes % 60:02}", size)
+            initials(xs[box + 1] if box == 3 else xs[7], y)
+        s.day(first, first, day, *(f"{m // 60:02}:{m % 60:02}" for m in times))
+    s.save(name, **photo)
+
+
 def standard():
     weekly("week-clean", 0, 2)
     weekly("week-tilted", 1, 9, tilt=4)
@@ -211,7 +257,7 @@ def standard():
     monthly("month-hours", 7, tilt=1)
 
 
-def many(count, seed, real, pencil=False):
+def many(count, seed, real, pencil=False, forms=False):
     """Random sheets: different children, handwriting, layouts and photo conditions."""
     for n in range(count):
         rng = random.Random(seed * 10_000 + n)
@@ -219,7 +265,9 @@ def many(count, seed, real, pencil=False):
                      kids=rng.sample(KIDS + MORE_KIDS, 5), real=real and n % 2 == 1, pencil=pencil)
         hand = "real" if photo["real"] else "font"
         roll, key = rng.random(), seed * 10_000 + n
-        if roll < 0.6:
+        if forms:
+            agency(f"{n:03}-{hand}-form", key, **photo)
+        elif roll < 0.6:
             weekly(f"{n:03}-{hand}-week", key, rng.choice([2, 9, 16, 23]), **photo)
         elif roll < 0.8:
             daily(f"{n:03}-{hand}-day", key, rng.randint(2, 27), **photo)
@@ -233,12 +281,13 @@ if __name__ == "__main__":
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--out")
     p.add_argument("--pencil", action="store_true", help="faint pencil instead of pen")
+    p.add_argument("--forms", action="store_true", help="only the agency's form")
     a = p.parse_args()
     WRITERS.append(Writers("test"))
     FONTS.extend(WRITERS[0].fonts)
     if a.out:
         OUT = Path(a.out)
     if a.many:
-        many(a.many, a.seed, True, a.pencil)
+        many(a.many, a.seed, True, a.pencil, a.forms)
     else:
         standard()
