@@ -1,5 +1,5 @@
 import { addDays, dateKey } from "../lib/dates";
-import { filledDays, isAgencyForm, planAgencyForm, planColumns, readAgencyForm } from "./agencyForm";
+import { filledDays, isAgencyForm, isWholeForm, planAgencyForm, planColumns, readAgencyForm } from "./agencyForm";
 import { darken, prepareCell } from "./cells";
 import { isSure, readDropOff, readHours, readMark, readName, readPickUp } from "./decode";
 import type { Answer, KnownChild, Reading } from "./decode";
@@ -77,7 +77,7 @@ export async function readSheet(
   read: Reader,
   onTrace?: (trace: SheetTrace) => void
 ): Promise<SheetReading> {
-  const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns), isAgencyForm);
+  const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns), isAgencyForm, isWholeForm);
   table.image = darken(table.image);
   if (isAgencyForm(table.columns, table.rows)) return readForm(table, read, onTrace);
   const layout = findLayout(table.columns.length - 1)!;

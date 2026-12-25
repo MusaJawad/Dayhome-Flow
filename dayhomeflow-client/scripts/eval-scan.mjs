@@ -11,7 +11,7 @@ import * as ort from "onnxruntime-web";
 import { createServer } from "vite";
 
 const folder = path.resolve(process.env.SHEETS ?? "../ml/scan/sheets");
-const model = process.env.MODEL ?? "public/models/cell-reader-1.onnx";
+const model = process.env.MODEL ?? "public/models/cell-reader-2.onnx";
 const only = process.argv.slice(2);
 
 const vite = await createServer({ server: { middlewareMode: true }, appType: "custom", logLevel: "error" });

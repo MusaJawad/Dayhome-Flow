@@ -9,8 +9,8 @@ photo -> find the table -> cut out each box -> CellReader -> rules for that colu
 ```
 
 - **Finding the table:** plain image processing in TypeScript. Evens out shadows, finds ruled lines, and flattens the photo.
-- **CellReader:** convolutions, then bidirectional LSTMs, trained with CTC (`model.py`). The website runs `cell-reader-1`, with
-  512,338 parameters. The one to train now is ten times bigger, takes the same input, and drops into the same code.
+- **CellReader:** convolutions, then bidirectional LSTMs, trained with CTC (`model.py`). The website runs `cell-reader-2`,
+  with 5.2 million parameters in a 10 MB file. `cell-reader-1`, ten times smaller, is kept so it's easy to go back.
 - **Rules:** instead of trusting the likeliest letters, `decode.ts` scores every time, mark or listed name that could be in that box. Unusual or uncertain answers are flagged.
 - **Checking:** the server checks the result against saved records. Nothing is saved until the educator approves it.
 
@@ -30,7 +30,7 @@ tests itself on people it doesn't train on and keeps the best version in `data/b
 
 ```
 python run.py test photo.jpg --names "Ava Smith, Noah Lee"    read a real photo and see what it saw in every box
-python run.py score --sheets 40                               compare it with the model on the website
+python run.py score --sheets 40                               compare it with the first version
 python run.py use                                             try it in the website on this computer
 ```
 
@@ -58,7 +58,7 @@ People are split into groups that never mix: 2,597 for training, 500 for picking
 
 Trained for 60,000 steps, then a second round of 30,000 with pencil, dotted am/pm and decimals added. Read perfectly:
 
-| | On the website | First round | Second round |
+| | `cell-reader-1` | First round | Second round (`cell-reader-2`) |
 | --- | --- | --- | --- |
 | 500 unseen people, first test: numbers / times / names | 39 / 59 / 34% | 87 / 89 / 73% | 88 / 87 / 72% |
 | The same people, harder writing: numbers / times / names | 34 / 45 / 27% | 81 / 72 / 65% | 84 / 83 / 68% |
@@ -68,10 +68,13 @@ Trained for 60,000 steps, then a second round of 30,000 with pencil, dotted am/p
 | Wrong days with no warning, of 2,396 | 13 | 6 | 8 |
 
 The second round reads real pencil better but whole made-up sheets no better, so more training on made-up writing has little left
-to give. The pages are 1910s weather records from the US National Archives and are never trained on. No real attendance sheet has
-been tested yet.
+to give. The pages are 1910s weather records from the US National Archives and are never trained on.
 
-## Results of the model on the website
+One real attendance sheet, the agency's monthly form filled in by one person, has been read in the browser: 26 of 32 times right
+against 13 for `cell-reader-1`, with every wrong day flagged. The code for that form was written using the same photo, so treat it
+as a first check, not a score.
+
+## Results of `cell-reader-1`
 
 Two honest measures, both on 500 people it has never seen:
 

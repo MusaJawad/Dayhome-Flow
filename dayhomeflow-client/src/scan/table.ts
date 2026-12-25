@@ -123,7 +123,9 @@ export function findTable(
   photo: Gray,
   isUsable: (columns: number[]) => boolean,
   /** True for forms whose rows are so tight that writing always crosses the lines between them. */
-  isTight: (columns: number[], rows: number[]) => boolean = () => false
+  isTight: (columns: number[], rows: number[]) => boolean = () => false,
+  /** True once every line of a known form is there, so there's no need to look for more. */
+  isWhole: (columns: number[], rows: number[]) => boolean = () => false
 ): Table {
   const page = flatten(photo);
   let problem: unknown;
@@ -132,6 +134,7 @@ export function findTable(
     try {
       const table = tableAt(page, ink, isTight);
       if (table.rows.length > 2 && isUsable(table.columns)) {
+        if (isWhole(table.columns, table.rows)) return table;
         const isFuller =
           !best ||
           table.columns.length > best.columns.length ||

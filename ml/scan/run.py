@@ -216,7 +216,7 @@ def score(sheets):
     print("Reading words by 500 people neither model has ever seen.\n")
     questions = exam("test", 2000, seed=11)
     best = best_model()
-    models = {"on the website": HERE / "cell-reader-1.pt", **({"yours": best} if best else {})}
+    models = {"first version": HERE / "cell-reader-1.pt", **({"yours": best} if best else {})}
     print(f"{'':<18}{'real numbers':>14}{'hours':>10}{'times':>10}{'names':>10}{'names, from a list':>20}")
     for name, path in models.items():
         model = load_model(path)[0].to(device)
@@ -285,7 +285,7 @@ def main():
     t = does.add_parser("test")
     t.add_argument("photo", type=Path)
     t.add_argument("--names", default="", help='the children on your list, such as "Ava Smith, Noah Lee"')
-    t.add_argument("--first-model", action="store_true", help="use the model on the website, to compare")
+    t.add_argument("--first-model", action="store_true", help="use the first version, to compare")
     does.add_parser("score").add_argument("--sheets", type=int, default=0, help="also read this many made-up sheets")
     does.add_parser("use")
     a = p.parse_args(sys.argv[1:] or menu())

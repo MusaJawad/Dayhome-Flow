@@ -19,9 +19,12 @@ const [DATE, AM_IN, AM_OUT, PM_IN, PM_OUT] = [1, 2, 3, 5, 6];
 /** The agency's monthly record: one child, with days 1 to 31 down the side. */
 export const isAgencyForm = (columns: number[], rows: number[]) => columns.length - 1 === COLUMNS && rows.length > DAYS * 0.75;
 
+/** One heading and a line for each day. */
+export const isWholeForm = (columns: number[], rows: number[]) => columns.length - 1 === COLUMNS && rows.length === DAYS + 2;
+
 export function planAgencyForm(table: Table, place: (cell: Float32Array | null) => number) {
-  // One heading, then a line for each day. A line too many or too few would put times on the wrong day.
-  if (table.rows.length !== DAYS + 2) {
+  // A line too many or too few would put times on the wrong day.
+  if (!isWholeForm(table.columns, table.rows)) {
     throw new SheetError("Some of the 31 days couldn't be found. Fit the whole table in the photo, flat and in good light.");
   }
   const { columns } = table;
