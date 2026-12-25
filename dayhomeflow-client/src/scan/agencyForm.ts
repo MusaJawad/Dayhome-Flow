@@ -66,12 +66,16 @@ export const filledDays = ({ amIn, amOut, pmIn, pmOut }: FormPlan) =>
 /** The form asks for the exact time, so a lone hour usually means the minutes were missed. */
 const isExact = ({ text }: Answer) => text.replace(/\D/g, "").length >= 3;
 
+/** Initials run into the P.M. in box beside them. A time always has a digit. */
+const isInitials = (cell: number, readings: Reading[]) => cell >= 0 && !/\d/.test(plainText(readings[cell]));
+
 export function readAgencyForm(plan: FormPlan, readings: Reading[]): SheetEntry[] {
   checkDates(plan, readings);
   const entries: SheetEntry[] = [];
 
   for (let day = 0; day < DAYS; day++) {
-    const [amIn, amOut, pmIn, pmOut] = [plan.amIn, plan.amOut, plan.pmIn, plan.pmOut].map((column) => column[day]);
+    const [amIn, amOut, pmOut] = [plan.amIn, plan.amOut, plan.pmOut].map((column) => column[day]);
+    const pmIn = amIn >= 0 && isInitials(plan.pmIn[day], readings) ? -1 : plan.pmIn[day];
     if (Math.max(amIn, amOut, pmIn, pmOut) < 0) continue;
     const entry: SheetEntry = {
       row: day, name: FORM_CHILD, nameIsSure: false, day, absent: false, dropOff: "", pickUp: "", totalHours: "", unclear: []

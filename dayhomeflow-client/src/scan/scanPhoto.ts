@@ -3,10 +3,10 @@ import type { ScanReply, ScanRequest } from "./reader.worker";
 import type { SheetReading, SheetTrace } from "./sheet";
 
 /**
- * To go back to the first model, change this to "cell-reader-1". Both files are in public/models.
+ * To go back, change this to "cell-reader-2", or to "cell-reader-1" for the first and smallest. The files are in public/models.
  * `python run.py use` in ml/scan sets the variable on your own computer, to try a model you just trained.
  */
-export const MODEL_VERSION: string = import.meta.env.VITE_SCAN_MODEL || "cell-reader-2";
+export const MODEL_VERSION: string = import.meta.env.VITE_SCAN_MODEL || "cell-reader-4";
 
 /** Describes the model on the homepage. */
 export const MODEL_FACTS =

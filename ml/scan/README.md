@@ -9,8 +9,8 @@ photo -> find the table -> cut out each box -> CellReader -> rules for that colu
 ```
 
 - **Finding the table:** plain image processing in TypeScript. Evens out shadows, finds ruled lines, and flattens the photo.
-- **CellReader:** convolutions, then bidirectional LSTMs, trained with CTC (`model.py`). The website runs `cell-reader-2`,
-  with 5.2 million parameters in a 10 MB file. `cell-reader-1`, ten times smaller, is kept so it's easy to go back.
+- **CellReader:** convolutions, then bidirectional LSTMs, trained with CTC (`model.py`). The website runs `cell-reader-4`,
+  with 5.2 million parameters in a 10 MB file. `cell-reader-2` and `cell-reader-1`, ten times smaller, are kept so it's easy to go back.
 - **Rules:** instead of trusting the likeliest letters, `decode.ts` scores every time, mark or listed name that could be in that box. Unusual or uncertain answers are flagged.
 - **Checking:** the server checks the result against saved records. Nothing is saved until the educator approves it.
 
@@ -76,18 +76,26 @@ One real attendance sheet, the agency's monthly form filled in by one person, ha
 against 13 for `cell-reader-1`, with every wrong day flagged. The code for that form was written using the same photo, so treat it
 as a first check, not a score.
 
-### Third round, not released
+### Third round, and the blend on the website
 
-30,000 more steps with boxes from the agency's form mixed in. "Blend" is an even average of the two models' weights.
+30,000 more steps with boxes from the agency's form mixed in gave the third round. `cell-reader-4` is the blend: an even average of
+its weights and `cell-reader-2`'s. All three were tested on four real forms from one educator. Two of those are for siblings with
+many of the same times, and the answers were mostly read by eye.
 
-| | `cell-reader-2` | Third round | Blend |
+| | `cell-reader-2` | Third round | Blend (`cell-reader-4`) |
 | --- | --- | --- | --- |
-| Days right on 64 made-up agency forms, of 1,984 | 1,574 | 1,701 | 1,663 |
-| Wrong days with no warning on those | 19 | 13 | 14 |
+| Days right on 64 made-up agency forms, of 1,984 | 1,735 | 1,792 | 1,773 |
+| Wrong days with no warning on those | 17 | 10 | 9 |
 | Wrong days with no warning on 120 older made-up sheets | 12 | 12 | 8 |
-| Times right on the one real form, of 32 | 27 | 24 | 26 |
+| Clear times right on four real forms, of 72 | 60 | 55 | 59 |
+| Wrong days with no warning on those | 0 | 0 | 0 |
+| Days the scanner asks about on those | 33 | 32 | 28 |
 
-It's better on made-up forms and a little worse on the only real one, so the website keeps `cell-reader-2` until more real sheets settle it.
+The blend reads the real forms as well as `cell-reader-2`, asks less, and makes the fewest mistakes without a warning.
+
+These are with the later fix in `spill.ts` for strokes that run into the day above or below. Before it, on the three forms that had
+never been used to write any code, `cell-reader-2` got 74 of 90 days right with one wrong and unflagged. After it, 82 and none.
+The fix was written by looking at those forms, so the made-up ones are the fairer check: 1,574 days right before, 1,735 after.
 
 ## Results of `cell-reader-1`
 
