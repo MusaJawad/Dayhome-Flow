@@ -1,9 +1,13 @@
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
 import api, { errorText } from "../api/api";
+import BusyButton from "../components/BusyButton";
 import HoursSheet from "../components/HoursSheet";
 import type { SheetCell, SheetRow } from "../components/HoursSheet";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import MonthNav from "../components/MonthNav";
+import Tick from "../components/Tick";
 import { useToast } from "../components/toastContext";
 import { dateKey, formatMonth, isWeekend, todayKey } from "../lib/dates";
 import { useLoad } from "../lib/useLoad";
@@ -28,6 +32,7 @@ function InvoicePage() {
   const toast = useToast();
   const { year, month, setMonth } = useMonth();
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isDownloaded, setIsDownloaded] = useState(false);
   const monthName = formatMonth(year, month);
 
   const load = useCallback(
@@ -35,7 +40,7 @@ function InvoicePage() {
       (await api.get<InvoicePreview>("/Invoices/preview", { params: { year, month } })).data,
     [year, month]
   );
-  const { data, error, reload } = useLoad(load);
+  const { data, error, isReloading, isStale, reload } = useLoad(load, `invoice ${year}-${month}`);
 
   const rows: SheetRow[] = (data?.children ?? []).map((child) => ({
     id: child.childId,
@@ -89,6 +94,8 @@ function InvoicePage() {
       link.click();
       URL.revokeObjectURL(url);
       toast(`${monthName} invoice downloaded`);
+      setIsDownloaded(true);
+      window.setTimeout(() => setIsDownloaded(false), 2500);
     } catch (err) {
       toast(errorText(err, "Couldn't create the invoice. Try again."), "error");
     } finally {
@@ -98,6 +105,7 @@ function InvoicePage() {
 
   return (
     <>
+      {isStale && <span className="refreshing" aria-hidden="true" />}
       <header className="page-head">
         <div>
           <h1>Invoice</h1>
@@ -106,8 +114,8 @@ function InvoicePage() {
         <MonthNav year={year} month={month} onChange={setMonth} />
       </header>
 
-      {error && <p className="load-error" role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>}
-      {!data && !error && <p className="loading">Loading the invoice</p>}
+      {error && <LoadError message={error} isRetrying={isReloading} onRetry={reload} />}
+      {!data && !error && <Loading label="Loading the invoice" shape="sheet" />}
 
       {data && rows.length === 0 && (
         <div className="empty">
@@ -121,7 +129,7 @@ function InvoicePage() {
         <>
           <section className="checks">
             <div className="checks-body">
-              <h2>{checks.length > 0 ? "Check before you send" : "Every weekday is accounted for"}</h2>
+              <h2>{checks.length > 0 ? "Check before you send" : <><Tick />Every weekday is accounted for</>}</h2>
               {checks.length > 0 && (
                 <ul>
                   {checks.map((check) => (
@@ -138,9 +146,16 @@ function InvoicePage() {
                 )}
               </p>
             </div>
-            <button type="button" className="button button-large" disabled={isDownloading} onClick={download}>
-              {isDownloading ? "Creating the file" : "Download Excel invoice"}
-            </button>
+            <BusyButton
+              className="button button-large"
+              isBusy={isDownloading}
+              busyLabel="Creating the file"
+              isDone={isDownloaded}
+              doneLabel="Downloaded"
+              onClick={download}
+            >
+              Download Excel invoice
+            </BusyButton>
           </section>
 
           <HoursSheet year={year} month={month} rows={rows} />

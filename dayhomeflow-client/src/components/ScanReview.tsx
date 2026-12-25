@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
+import BusyButton from "./BusyButton";
+import LoadError from "./LoadError";
+import Loading from "./Loading";
 import api, { errorText } from "../api/api";
 import { formatDay, isDateKey, todayKey } from "../lib/dates";
 import { addHours, checkRows, describeRecord, isChanged, rowHours, startReview } from "../lib/scan";
@@ -24,7 +27,7 @@ function ScanReview({ result, photoUrl, onSaved, onRestart }: Props) {
   const [isZoomed, setIsZoomed] = useState(false);
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const { data, error: loadError, reload } = useLoad(load);
+  const { data, error: loadError, isReloading, reload } = useLoad(load);
 
   const setName = (written: string, change: Partial<NameChoice>) =>
     setNames((all) => all.map((name) => (name.written === written ? { ...name, ...change } : name)));
@@ -35,9 +38,9 @@ function ScanReview({ result, photoUrl, onSaved, onRestart }: Props) {
   );
 
   if (loadError) {
-    return <p className="load-error" role="alert">{loadError} <button type="button" onClick={reload}>Try again</button></p>;
+    return <LoadError message={loadError} isRetrying={isReloading} onRetry={reload} />;
   }
-  if (!data) return <p className="loading">Matching names to your list</p>;
+  if (!data) return <Loading label="Matching names to your list" shape="list" />;
 
   const today = todayKey();
   const checked = checkRows(rows, names, data.children, data.records, today);
@@ -178,10 +181,10 @@ function ScanReview({ result, photoUrl, onSaved, onRestart }: Props) {
                 : "Compare with your photo, then save."}
           </p>
           <div>
-            <button type="button" className="button-quiet" onClick={onRestart}>Use another photo</button>
-            <button type="button" className="button button-large" disabled={isSaving || blocked > 0 || missingNewName || toSave.length === 0} onClick={save}>
-              {isSaving ? "Saving" : `Save ${toSave.length} ${toSave.length === 1 ? "day" : "days"}`}
-            </button>
+            <button type="button" className="button-quiet" disabled={isSaving} onClick={onRestart}>Use another photo</button>
+            <BusyButton className="button button-large" isBusy={isSaving} busyLabel="Saving" disabled={blocked > 0 || missingNewName || toSave.length === 0} onClick={save}>
+              {`Save ${toSave.length} ${toSave.length === 1 ? "day" : "days"}`}
+            </BusyButton>
           </div>
         </div>
       </div>

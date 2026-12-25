@@ -1,8 +1,12 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api/api";
+import BusyButton from "../components/BusyButton";
 import Dialog from "../components/Dialog";
+import type { DialogHandle } from "../components/Dialog";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import { useToast } from "../components/toastContext";
 import { useLoad } from "../lib/useLoad";
 import type { Child } from "../types";
@@ -26,6 +30,7 @@ type DialogProps = { child?: Child; onClose: () => void; onSaved: () => void };
 
 function ChildDialog({ child, onClose, onSaved }: DialogProps) {
   const toast = useToast();
+  const dialog = useRef<DialogHandle>(null);
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
 
@@ -54,7 +59,7 @@ function ChildDialog({ child, onClose, onSaved }: DialogProps) {
       await (child ? api.put(`/Children/${child.id}`, body) : api.post("/Children", body));
       toast(child ? `${body.firstName}'s details saved` : `${body.firstName} added`);
       onSaved();
-      onClose();
+      dialog.current?.close();
     } catch (err) {
       setError(errorText(err, "Couldn't save these details. Try again."));
       setIsSaving(false);
@@ -62,7 +67,7 @@ function ChildDialog({ child, onClose, onSaved }: DialogProps) {
   };
 
   return (
-    <Dialog title={child ? "Edit details" : "Add a child"} onClose={onClose}>
+    <Dialog ref={dialog} title={child ? "Edit details" : "Add a child"} onClose={onClose}>
       <form className="form" onSubmit={save}>
         <div className="form-row">
           <label className="field">
@@ -90,9 +95,9 @@ function ChildDialog({ child, onClose, onSaved }: DialogProps) {
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" className="button" disabled={isSaving}>
-            {isSaving ? "Saving" : child ? "Save details" : "Add child"}
-          </button>
+          <BusyButton type="submit" isBusy={isSaving} busyLabel="Saving">
+            {child ? "Save details" : "Add child"}
+          </BusyButton>
         </div>
       </form>
     </Dialog>
@@ -102,7 +107,8 @@ function ChildDialog({ child, onClose, onSaved }: DialogProps) {
 function ChildrenPage() {
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const { data, error, reload } = useLoad(loadChildren);
+  const { data, error, isReloading, isStale, reload } = useLoad(loadChildren, "children");
+  const [moving, setMoving] = useState<number[]>([]);
   const [editing, setEditing] = useState<Child | null>(null);
   const [search, setSearch] = useState("");
   const isAdding = params.has("add");
@@ -118,6 +124,7 @@ function ChildrenPage() {
 
   const setActive = useCallback(
     async (child: Child, isActive: boolean) => {
+      setMoving((all) => [...all, child.id]);
       try {
         await api.put(`/Children/${child.id}`, toBody(child, { isActive }));
         toast(
@@ -125,9 +132,11 @@ function ChildrenPage() {
             ? `${child.firstName} is back on your list`
             : `${child.firstName} moved to past children. Their records are kept.`
         );
-        reload();
+        await reload();
       } catch (err) {
         toast(errorText(err, `Couldn't update ${child.firstName}. Try again.`), "error");
+      } finally {
+        setMoving((all) => all.filter((id) => id !== child.id));
       }
     },
     [reload, toast]
@@ -147,15 +156,16 @@ function ChildrenPage() {
         <button type="button" className="button-quiet" aria-label={`Edit ${child.firstName} ${child.lastName}`} onClick={() => setEditing(child)}>
           Edit
         </button>
-        <button type="button" className="button-quiet" onClick={() => setActive(child, !child.isActive)}>
+        <BusyButton className="button-quiet" isBusy={moving.includes(child.id)} onClick={() => setActive(child, !child.isActive)}>
           {child.isActive ? "Move to past" : "Bring back"}
-        </button>
+        </BusyButton>
       </div>
     </li>
   );
 
   return (
     <>
+      {isStale && <span className="refreshing" aria-hidden="true" />}
       <header className="page-head">
         <div>
           <h1>Children</h1>
@@ -164,8 +174,8 @@ function ChildrenPage() {
         <button type="button" className="button" onClick={() => setParams({ add: "1" })}>Add a child</button>
       </header>
 
-      {error && <p className="load-error" role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>}
-      {!data && !error && <p className="loading">Loading children</p>}
+      {error && <LoadError message={error} isRetrying={isReloading} onRetry={reload} />}
+      {!data && !error && <Loading label="Loading children" shape="list" />}
 
       {data && active.length === 0 && (
         <div className="empty">

@@ -5,6 +5,8 @@ import DayDialog from "../components/DayDialog";
 import HoursSheet from "../components/HoursSheet";
 import type { SheetCell, SheetRow } from "../components/HoursSheet";
 import ScanLink from "../components/ScanLink";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import MonthNav from "../components/MonthNav";
 import { dateKey, formatTime, hoursBetween, parseKey } from "../lib/dates";
 import { useLoad } from "../lib/useLoad";
@@ -30,6 +32,7 @@ function toCell(record?: AttendanceRecord): SheetCell {
 function AttendancePage() {
   const { year, month, setMonth } = useMonth();
   const [picked, setPicked] = useState<{ childId: number; day: number } | null>(null);
+  const [saved, setSaved] = useState<{ childId: number; day: number } | null>(null);
 
   const load = useCallback(async () => {
     const [children, records] = await Promise.all([
@@ -44,7 +47,7 @@ function AttendancePage() {
     };
   }, [year, month]);
 
-  const { data, error, reload } = useLoad(load);
+  const { data, error, isReloading, isStale, reload } = useLoad(load, `month ${year}-${month}`);
   const dayCount = new Date(year, month, 0).getDate();
 
   const rows: SheetRow[] = (data?.children ?? []).map((child) => {
@@ -64,6 +67,7 @@ function AttendancePage() {
 
   return (
     <>
+      {isStale && <span className="refreshing" aria-hidden="true" />}
       <header className="page-head">
         <div>
           <h1>Attendance</h1>
@@ -73,8 +77,8 @@ function AttendancePage() {
         <MonthNav year={year} month={month} onChange={setMonth} />
       </header>
 
-      {error && <p className="load-error" role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>}
-      {!data && !error && <p className="loading">Loading the month</p>}
+      {error && <LoadError message={error} isRetrying={isReloading} onRetry={reload} />}
+      {!data && !error && <Loading label="Loading the month" shape="sheet" />}
 
       {data && rows.length === 0 && (
         <div className="empty">
@@ -86,7 +90,7 @@ function AttendancePage() {
 
       {rows.length > 0 && (
         <>
-          <HoursSheet year={year} month={month} rows={rows} onPick={(childId, day) => setPicked({ childId, day })} />
+          <HoursSheet year={year} month={month} rows={rows} saved={saved} onPick={(childId, day) => setPicked({ childId, day })} />
           <ul className="sheet-key">
             <li><b className="cell-hours">8.5</b> hours in care</li>
             <li><b className="cell-absent">a</b> absent</li>
@@ -102,7 +106,10 @@ function AttendancePage() {
           date={dateKey(year, month, picked.day)}
           record={data?.records.get(`${picked.childId}-${picked.day}`)}
           onClose={() => setPicked(null)}
-          onSaved={reload}
+          onSaved={() => {
+            setSaved(null);
+            void reload().then(() => setSaved(picked));
+          }}
         />
       )}
     </>

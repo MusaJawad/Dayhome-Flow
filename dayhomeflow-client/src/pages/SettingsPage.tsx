@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import api, { errorText } from "../api/api";
+import BusyButton from "../components/BusyButton";
 import Dialog from "../components/Dialog";
+import type { DialogHandle } from "../components/Dialog";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import PasswordField from "../components/PasswordField";
 import { useToast } from "../components/toastContext";
 import { endSession } from "../lib/session";
@@ -14,6 +18,7 @@ const loadProfile = async () => (await api.get<ProviderProfile>("/ProviderProfil
 function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const navigate = useNavigate();
+  const dialog = useRef<DialogHandle>(null);
   const [error, setError] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -35,7 +40,7 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog title="Delete your account?" onClose={onClose}>
+    <Dialog ref={dialog} title="Delete your account?" onClose={onClose}>
       <form className="form" onSubmit={remove}>
         <p>
           This removes your account, every child on your list and all attendance. It can't be undone.
@@ -44,10 +49,10 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
         <PasswordField label="Your password" />
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="form-actions">
-          <button type="submit" className="button button-danger" disabled={isDeleting}>
-            {isDeleting ? "Deleting" : "Delete everything"}
-          </button>
-          <button type="button" className="button-quiet" onClick={onClose}>Keep my account</button>
+          <BusyButton type="submit" className="button button-danger" isBusy={isDeleting} busyLabel="Deleting">
+            Delete everything
+          </BusyButton>
+          <button type="button" className="button-quiet" disabled={isDeleting} onClick={() => dialog.current?.close()}>Keep my account</button>
         </div>
       </form>
     </Dialog>
@@ -57,9 +62,10 @@ function DeleteAccountDialog({ onClose }: { onClose: () => void }) {
 function SettingsPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const toast = useToast();
-  const { data, error: loadError, reload } = useLoad(loadProfile);
+  const { data, error: loadError, isReloading, reload } = useLoad(loadProfile);
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,6 +82,8 @@ function SettingsPage() {
         email: text("email") || null
       });
       toast("Details saved");
+      setIsSaved(true);
+      window.setTimeout(() => setIsSaved(false), 2500);
     } catch (err) {
       setError(errorText(err, "Couldn't save your details. Try again."));
     } finally {
@@ -92,8 +100,8 @@ function SettingsPage() {
         </div>
       </header>
 
-      {loadError && <p className="load-error" role="alert">{loadError} <button type="button" onClick={reload}>Try again</button></p>}
-      {!data && !loadError && <p className="loading">Loading your details</p>}
+      {loadError && <LoadError message={loadError} isRetrying={isReloading} onRetry={reload} />}
+      {!data && !loadError && <Loading label="Loading your details" shape="form" />}
 
       {data && (
         <form className="form form-page" onSubmit={save}>
@@ -115,7 +123,7 @@ function SettingsPage() {
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="form-actions">
-            <button type="submit" className="button" disabled={isSaving}>{isSaving ? "Saving" : "Save details"}</button>
+            <BusyButton type="submit" isBusy={isSaving} busyLabel="Saving" isDone={isSaved} doneLabel="Saved">Save details</BusyButton>
           </div>
         </form>
       )}

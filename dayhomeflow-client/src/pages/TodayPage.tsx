@@ -1,7 +1,10 @@
 import { useCallback, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api, { errorText } from "../api/api";
+import BusyButton from "../components/BusyButton";
 import DayDialog from "../components/DayDialog";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import ScanLink from "../components/ScanLink";
 import { useToast } from "../components/toastContext";
 import { addDays, formatDay, formatTime, hoursBetween, isDateKey, nowTime, parseKey, todayKey } from "../lib/dates";
@@ -17,7 +20,7 @@ function TodayPage() {
   const isToday = date === today;
 
   const [editing, setEditing] = useState<Child | null>(null);
-  const [busyId, setBusyId] = useState<number | null>(null);
+  const [busy, setBusy] = useState<Record<number, "absent" | "in" | "out" | undefined>>({});
 
   const load = useCallback(async () => {
     const { year, month } = parseKey(date);
@@ -33,20 +36,21 @@ function TodayPage() {
     };
   }, [date]);
 
-  const { data, error, reload } = useLoad(load);
+  const { data, error, isReloading, isStale, reload } = useLoad(load, `today ${date}`);
 
   const goTo = (key: string) => setParams(key === today ? {} : { date: key });
 
-  const act = async (child: Child, request: () => Promise<unknown>, done: string) => {
-    setBusyId(child.id);
+  const act = async (child: Child, kind: "absent" | "in" | "out", request: () => Promise<unknown>, done: string) => {
+    setBusy((all) => ({ ...all, [child.id]: kind }));
     try {
       await request();
       toast(done);
     } catch (err) {
       toast(errorText(err, `Couldn't save ${child.firstName}'s day. Try again.`), "error");
     } finally {
-      setBusyId(null);
-      reload();
+      // The row keeps its spinner until the new status is there to replace it.
+      await reload();
+      setBusy((all) => ({ ...all, [child.id]: undefined }));
     }
   };
 
@@ -54,6 +58,7 @@ function TodayPage() {
     const time = nowTime();
     return act(
       child,
+      wasPresent ? "in" : "absent",
       () =>
         api.post("/Attendance", {
           childId: child.id,
@@ -72,6 +77,7 @@ function TodayPage() {
     const time = nowTime();
     return act(
       child,
+      "out",
       () =>
         api.put(`/Attendance/${record.id}`, {
           childId: child.id,
@@ -87,7 +93,7 @@ function TodayPage() {
 
   const renderRow = (child: Child) => {
     const record = data?.records.get(child.id);
-    const busy = busyId === child.id;
+    const working = busy[child.id];
     const isHere = !!record?.wasPresent && !!record.dropOffTime && !record.pickUpTime;
 
     let status = "Not marked yet";
@@ -113,7 +119,7 @@ function TodayPage() {
       <li key={child.id} className={`roster-row state-${state}`}>
         <div className="roster-who">
           <strong>{child.firstName} {child.lastName}</strong>
-          <span>{status}</span>
+          <span key={status} className="fresh">{status}</span>
         </div>
 
         {state === "done" && (
@@ -125,22 +131,23 @@ function TodayPage() {
         <div className="roster-actions">
           {!record && isToday && (
             <>
-              <button type="button" className="button-quiet" disabled={busy} onClick={() => create(child, false)}>
+              <BusyButton className="button-quiet" isBusy={working === "absent"} disabled={!!working} onClick={() => create(child, false)}>
                 Absent
-              </button>
-              <button type="button" className="button" disabled={busy} onClick={() => create(child, true)}>
+              </BusyButton>
+              <BusyButton isBusy={working === "in"} disabled={!!working} onClick={() => create(child, true)}>
                 Drop off
-              </button>
+              </BusyButton>
             </>
           )}
           {isHere && isToday && (
-            <button type="button" className="button button-navy" disabled={busy} onClick={() => pickUp(child, record)}>
+            <BusyButton className="button button-navy" isBusy={working === "out"} onClick={() => pickUp(child, record)}>
               Pick up
-            </button>
+            </BusyButton>
           )}
           <button
             type="button"
             className="button-quiet"
+            disabled={!!working}
             aria-label={`${record ? "Edit" : "Enter"} times for ${child.firstName} ${child.lastName}`}
             onClick={() => setEditing(child)}
           >
@@ -159,10 +166,11 @@ function TodayPage() {
 
   return (
     <>
+      {isStale && <span className="refreshing" aria-hidden="true" />}
       <header className="page-head">
         <div>
           <h1>{isToday ? "Today" : formatDay(date)}</h1>
-          <p>
+          <p className="today-line">
             {isToday && formatDay(date)}
             {data && data.children.length > 0 && (
               <>
@@ -191,8 +199,8 @@ function TodayPage() {
         </div>
       </header>
 
-      {error && <p className="load-error" role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>}
-      {!data && !error && <p className="loading">Loading the day</p>}
+      {error && <LoadError message={error} isRetrying={isReloading} onRetry={reload} />}
+      {!data && !error && <Loading label="Loading the day" shape="list" />}
 
       {data?.children.length === 0 && (
         <div className="empty">

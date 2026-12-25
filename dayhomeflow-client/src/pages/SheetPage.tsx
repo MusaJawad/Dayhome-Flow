@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { addDays, formatDay, todayKey } from "../lib/dates";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import { useLoad } from "../lib/useLoad";
 import api from "../api/api";
 import type { Child } from "../types";
@@ -10,10 +12,9 @@ const monday = (key: string) => addDays(key, -((new Date(`${key}T12:00`).getDay(
 /** A weekly sign-in sheet to print, laid out so the scanner reads it well. */
 function SheetPage() {
   const [start, setStart] = useState(() => monday(todayKey()));
-  const { data: children, error, reload } = useLoad(load);
+  const { data: children, error, isReloading, reload } = useLoad(load, "active children");
 
-  if (error) return <p className="load-error" role="alert">{error} <button type="button" onClick={reload}>Try again</button></p>;
-  if (!children) return <p className="loading">Getting your children</p>;
+  if (!children) return error ? <LoadError message={error} isRetrying={isReloading} onRetry={reload} /> : <Loading label="Getting your children" shape="sheet" />;
 
   const days = Array.from({ length: 5 }, (_, i) => addDays(start, i));
   const blanks = Math.max(1, 8 - children.length);
@@ -35,7 +36,7 @@ function SheetPage() {
       </header>
 
       <div className="sheet-frame">
-        <section className="sheet">
+        <section className="paper">
           <h2>Sign-in sheet, week of {formatDay(start)}</h2>
           <table>
             <thead>

@@ -3,6 +3,8 @@ import type { SyntheticEvent } from "react";
 import { Link } from "react-router-dom";
 import api, { errorText } from "../api/api";
 import AuthLayout from "../components/AuthLayout";
+import BusyButton from "../components/BusyButton";
+import { SlowNote } from "../components/Loading";
 import { contactEmail } from "../lib/site";
 
 function ForgotPasswordPage() {
@@ -57,9 +59,10 @@ function ForgotPasswordPage() {
           <input name="email" type="email" autoComplete="email" maxLength={150} required />
         </label>
         {error && <p className="form-error" role="alert">{error}</p>}
-        <button type="submit" className="button button-large" disabled={isSending}>
-          {isSending ? "Sending" : "Send reset link"}
-        </button>
+        <BusyButton type="submit" className="button button-large" isBusy={isSending} busyLabel="Sending">
+          Send reset link
+        </BusyButton>
+        <SlowNote isWaiting={isSending} />
         {help}
       </form>
     </AuthLayout>

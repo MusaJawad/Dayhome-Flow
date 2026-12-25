@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import api, { errorText } from "../api/api";
+import api, { errorText, wakeServer } from "../api/api";
 import AuthLayout from "../components/AuthLayout";
+import BusyButton from "../components/BusyButton";
+import { SlowNote } from "../components/Loading";
 import PasswordField from "../components/PasswordField";
 import { getToken, startSession } from "../lib/session";
 import type { AuthResponse } from "../types";
@@ -13,6 +15,8 @@ function AuthPage({ mode }: { mode: "login" | "signup" }) {
   const isLogin = mode === "login";
   const [error, setError] = useState("");
   const [isSending, setIsSending] = useState(false);
+
+  useEffect(wakeServer, []);
 
   if (getToken()) return <Navigate to="/today" replace />;
 
@@ -86,9 +90,10 @@ function AuthPage({ mode }: { mode: "login" | "signup" }) {
 
         {error && <p className="form-error" role="alert">{error}</p>}
 
-        <button type="submit" className="button button-large" disabled={isSending}>
-          {isSending ? "One moment" : isLogin ? "Log in" : "Create account"}
-        </button>
+        <BusyButton type="submit" className="button button-large" isBusy={isSending} busyLabel="One moment">
+          {isLogin ? "Log in" : "Create account"}
+        </BusyButton>
+        <SlowNote isWaiting={isSending} />
 
         <p className="auth-switch">
           {isLogin ? "New to DayhomeFlow? " : "Already have an account? "}

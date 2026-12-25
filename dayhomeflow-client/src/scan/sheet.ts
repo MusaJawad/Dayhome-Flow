@@ -43,6 +43,18 @@ export type SheetTrace = {
   boxes: { row: number; column: number; ink: Float32Array; reading: Reading }[];
 };
 
+/** Where a box sits in the flattened table, as fractions of its width and height. */
+export type Place = { left: number; top: number; right: number; bottom: number };
+
+/** Told about each stage as it happens, for showing progress. It can't change the reading. */
+export type Watch = {
+  onTable: (table: Table) => void;
+  /** One place per box, in the order `cells` is given them. */
+  onBoxes: (places: Place[]) => void;
+  /** The boxes `lines` is about to read again. */
+  onSecondLook: (boxes: number[]) => void;
+};
+
 export type SheetReading = { kind: SheetKind; days: number; cells: number; entries: SheetEntry[] };
 
 type Layout = { kind: SheetKind; days: number; paired: boolean };
@@ -81,11 +93,13 @@ export async function readSheet(
   photo: Gray,
   children: KnownChild[],
   read: Readers,
-  onTrace?: (trace: SheetTrace) => void
+  onTrace?: (trace: SheetTrace) => void,
+  watch?: Watch
 ): Promise<SheetReading> {
   const table = findTable(photo, (columns) => findLayout(columns.length - 1) !== null && hasNames(columns), isAgencyForm, isWholeForm);
+  watch?.onTable(table);
   table.image = darken(table.image);
-  if (isAgencyForm(table.columns, table.rows)) return readForm(table, read, onTrace);
+  if (isAgencyForm(table.columns, table.rows)) return readForm(table, read, onTrace, watch);
   const layout = findLayout(table.columns.length - 1)!;
 
   // Collect every cell with writing in it, then read them together.
@@ -111,6 +125,23 @@ export async function readSheet(
     };
   });
   if (cells.length === 0) throw new SheetError("No writing was found on this sheet.");
+
+  if (watch) {
+    const places: Place[] = [];
+    plan.forEach(({ name, days }, row) => {
+      const mark = (cell: number, from: number, to: number) => {
+        if (cell >= 0) places[cell] = placeOf(table, table.columns[from], table.columns[to], rows[row]);
+      };
+      mark(name, 0, 1);
+      days.forEach(({ first, second, both }, d) => {
+        const from = 1 + d * width;
+        mark(first, from, from + 1);
+        mark(second, from + 1, from + 2);
+        mark(both, from, from + 2);
+      });
+    });
+    watch.onBoxes(places);
+  }
 
   const readings = await read.cells(cells);
   onTrace?.({
@@ -171,11 +202,27 @@ export async function readSheet(
   return { kind: layout.kind, days: layout.days, cells: cells.length, entries };
 }
 
-async function readForm(table: Table, read: Readers, onTrace?: (trace: SheetTrace) => void): Promise<SheetReading> {
+const placeOf = ({ image }: Table, left: number, right: number, [top, bottom]: [number, number]): Place => ({
+  left: left / image.width,
+  right: right / image.width,
+  top: top / image.height,
+  bottom: bottom / image.height
+});
+
+async function readForm(table: Table, read: Readers, onTrace?: (trace: SheetTrace) => void, watch?: Watch): Promise<SheetReading> {
   const cells: Float32Array[] = [];
   const plan = planAgencyForm(table, (cell) => (cell ? cells.push(cell) - 1 : -1));
+  if (watch) {
+    const places: Place[] = [];
+    for (const { column, boxes } of planColumns(plan)) {
+      boxes.forEach((cell, day) => {
+        if (cell >= 0) places[cell] = placeOf(table, table.columns[column], table.columns[column + 1], [table.rows[day + 1], table.rows[day + 2]]);
+      });
+    }
+    watch.onBoxes(places);
+  }
   const readings = await read.cells(cells);
-  if (read.lines) await askAgain(table, plan, readings, read.lines);
+  if (read.lines) await askAgain(table, plan, readings, read.lines, watch);
   onTrace?.({
     table,
     rows: table.rows.slice(1, -1).map((top, i) => [top, table.rows[i + 2]]),
@@ -192,12 +239,13 @@ async function readForm(table: Table, read: Readers, onTrace?: (trace: SheetTrac
  * Rubbing out the form's lines also takes the bottoms off zeros that sit on them, so 4:30 can look like 4:35.
  * A second model reads each time with the lines left in, and `choose` weighs both.
  */
-async function askAgain(table: Table, plan: FormPlan, readings: Reading[], readLines: NonNullable<Readers["lines"]>) {
+async function askAgain(table: Table, plan: FormPlan, readings: Reading[], readLines: NonNullable<Readers["lines"]>, watch?: Watch) {
   const boxes = timeBoxes(plan).flatMap(({ cell, column, row }) => {
     if (/^[axu]$/.test(plainText(readings[cell]))) return []; // A plain mark. The second model is no better at those.
     const line = cutLine(table, column, row);
     return line ? [{ cell, line }] : [];
   });
+  watch?.onSecondLook(boxes.map(({ cell }) => cell));
   const second = await readLines(boxes.map(({ line }) => line));
   boxes.forEach(({ cell }, i) => (readings[cell] = { ...readings[cell], second: second[i] }));
 }

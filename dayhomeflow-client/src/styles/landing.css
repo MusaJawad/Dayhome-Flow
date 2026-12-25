@@ -21,7 +21,7 @@
 .topbar a { text-decoration: none; white-space: nowrap; }
 .topbar nav { display: flex; gap: 2rem; }
 .topbar nav a, .topbar-login { color: var(--navy); font-weight: 600; }
-.topbar nav a:hover, .topbar-login:hover { text-decoration: underline; }
+@media (hover: hover) { .topbar nav a:hover, .topbar-login:hover { text-decoration: underline; } }
 .topbar-actions { align-items: center; justify-content: flex-end; gap: 1.25rem; }
 
 /* Sunrise */
@@ -68,10 +68,10 @@
 .demo-app li > div { display: flex; flex: 1; flex-direction: column; min-width: 0; line-height: 1.35; }
 .demo-app li span { color: #c5d2ec; font-size: 0.95rem; }
 .demo-app .button { min-width: 5.7rem; background: var(--canola); color: var(--navy); }
-.demo-app .button:hover { background: #ffdb6e; }
-.demo-app .button-navy, .demo-app .button-navy:hover { background: #fff; }
+@media (hover: hover) { .demo-app .button:hover { background: #ffdb6e; } }
+@media (hover: hover) { .demo-app .button-navy, .demo-app .button-navy:hover { background: #fff; } }
 .demo-app .button-quiet { color: #fff; }
-.demo-app .button-quiet:hover { background: #26396180; }
+@media (hover: hover) { .demo-app .button-quiet:hover { background: #26396180; } }
 .demo-app .is-pressed { animation: pressed 0.45s ease-in-out; }
 .demo-app > p { margin-top: auto; padding-top: 0.9rem; border-top: 1px solid #334770; color: #c5d2ec; font-size: 0.95rem; }
 .demo-app :focus-visible, .evening :focus-visible, .questions :focus-visible, .footer :focus-visible { outline-color: var(--canola); }
@@ -125,7 +125,7 @@
 .desk { width: min(68rem, 100%); padding: clamp(0.4rem, 1vw, 0.75rem); border-radius: clamp(12px, 1.8vw, 22px); background: #0c1a38; box-shadow: 0 2px 0 #4a5e94 inset, 0 30px 60px rgb(0 0 0 / 0.4); }
 .desk video { border-radius: clamp(8px, 1.2vw, 14px); }
 .button-canola { background: var(--canola); color: var(--navy); }
-.button-canola:hover:not(:disabled) { background: #ffdb6e; }
+@media (hover: hover) { .button-canola:hover:not(:disabled) { background: #ffdb6e; } }
 .house-hill { display: block; width: calc(100% + 2 * var(--gutter)); height: max(11rem, 18.1vw); margin-top: 1rem; }
 .hill-far { fill: #213765; }
 .hill-near { fill: #0c1a38; }
@@ -148,6 +148,8 @@
 .questions details { border-bottom: 1px solid #334770; }
 .questions summary { padding-block: 1.1rem; font: 600 1.25rem/1.3 var(--display); cursor: pointer; }
 .questions summary::marker { color: var(--canola); }
+.questions summary { transition: color var(--quick); }
+@media (hover: hover) { .questions summary:hover { color: var(--canola); } }
 .questions details p { padding: 0 0 1.3rem 1.3rem; color: #c5d2ec; }
 .footer { display: flex; align-items: center; gap: 2rem; padding: 1.75rem var(--gutter); border-top: 1px solid #334770; background: #0c1a38; color: #c5d2ec; --logo-text: #fff; --logo-house: var(--canola); --logo-tick: var(--navy); }
 .footer p { flex: 1; }

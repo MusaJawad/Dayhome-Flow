@@ -8,11 +8,13 @@ type Props = {
   year: number;
   month: number;
   rows: SheetRow[];
+  /** The day that was just changed, which lights up for a moment. */
+  saved?: { childId: number; day: number } | null;
   onPick?: (rowId: number, day: number) => void;
 };
 
 /** The month as the agency form lays it out: a row per child, a column per day. */
-function HoursSheet({ year, month, rows, onPick }: Props) {
+function HoursSheet({ year, month, rows, saved, onPick }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const today = parseKey(todayKey());
   const todayColumn = today.year === year && today.month === month ? today.day : 0;
@@ -56,9 +58,10 @@ function HoursSheet({ year, month, rows, onPick }: Props) {
               <th scope="row" className="sheet-name">{row.name}</th>
               {row.cells.map((cell, index) => {
                 const day = index + 1;
+                const isSaved = saved?.childId === row.id && saved.day === day;
                 const isFuture = todayColumn > 0 && day > todayColumn;
                 return (
-                  <td key={day} className={`${columnClass(day)} cell-${cell.kind}`}>
+                  <td key={day} className={`${columnClass(day)} cell-${cell.kind}${isSaved ? " is-saved" : ""}`}>
                     {onPick && !isFuture ? (
                       <button
                         type="button"
