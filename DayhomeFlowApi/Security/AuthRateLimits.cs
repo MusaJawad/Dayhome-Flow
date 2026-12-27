@@ -47,3 +47,27 @@ public sealed class LoginAttemptLimiter : IDisposable
 
     public void Dispose() => _limiter.Dispose();
 }
+
+
+/// <summary>Limits how many confirmation emails one account can ask for.</summary>
+public sealed class ConfirmationEmailLimiter : IDisposable
+{
+    private readonly PartitionedRateLimiter<int> _limiter =
+        PartitionedRateLimiter.Create<int, int>(userId =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                userId,
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 3,
+                    Window = TimeSpan.FromHours(1),
+                    QueueLimit = 0
+                }));
+
+    public bool TryAcquire(int userId)
+    {
+        using var lease = _limiter.AttemptAcquire(userId);
+        return lease.IsAcquired;
+    }
+
+    public void Dispose() => _limiter.Dispose();
+}

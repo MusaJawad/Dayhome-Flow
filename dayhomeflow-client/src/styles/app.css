@@ -53,6 +53,9 @@
 .load-error .button-quiet { color: inherit; font-weight: 700; }
 @media (hover: hover) { .load-error .button-quiet:hover:not(:disabled) { background: rgb(179 54 27 / 0.12); } }
 
+.confirm-email { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 1.5rem; padding: 0.6rem 0.6rem 0.6rem 1rem; border-radius: 8px; background: var(--canola-soft); animation: appear var(--calm) var(--ease); }
+.confirm-email p { flex: 1 1 16rem; overflow-wrap: anywhere; }
+
 /* Placeholders. They hold back a moment, so a quick answer never flashes grey. */
 .waiting { animation: hold 0.2s 0.15s backwards; }
 @keyframes hold { from { opacity: 0; } }

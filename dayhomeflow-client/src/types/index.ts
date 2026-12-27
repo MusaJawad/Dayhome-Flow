@@ -5,6 +5,12 @@ export type AuthResponse = {
   providerName?: string;
 };
 
+export type AccountStatus = {
+  email: string;
+  emailConfirmed: boolean;
+  canSendEmail: boolean;
+};
+
 export type Child = {
   id: number;
   firstName: string;

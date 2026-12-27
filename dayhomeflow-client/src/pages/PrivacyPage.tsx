@@ -24,7 +24,7 @@ function PrivacyPage() {
       <h2>Why we use it</h2>
       <p>
         We use this information to keep attendance, create the educator's invoice, run and protect
-        accounts, and send password reset emails. We don't sell it, use it for advertising, or use it
+        accounts, and send account emails (password resets and confirming your address). We don't sell it, use it for advertising, or use it
         for anything else without asking.
       </p>
 
@@ -52,7 +52,7 @@ function PrivacyPage() {
       <ul>
         <li><strong>Render</strong> runs the application and stores the database.</li>
         <li><strong>Vercel</strong> delivers the website.</li>
-        <li><strong>Resend</strong> sends password reset emails, using your email address only.</li>
+        <li><strong>Google</strong> (Gmail) sends account emails, using your email address only.</li>
       </ul>
       <p>For more about how these providers handle information, write to {operatorName} at {email}.</p>
 

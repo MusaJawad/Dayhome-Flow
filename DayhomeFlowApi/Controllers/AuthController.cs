@@ -5,6 +5,7 @@ using DayhomeFlowApi.Data;
 using DayhomeFlowApi.Dtos;
 using DayhomeFlowApi.Models;
 using DayhomeFlowApi.Security;
+using DayhomeFlowApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -18,15 +19,18 @@ public class AuthController : ControllerBase
     private readonly DayhomeFlowContext _context;
     private readonly IConfiguration _configuration;
     private readonly LoginAttemptLimiter _loginAttemptLimiter;
+    private readonly EmailConfirmation _emailConfirmation;
 
     public AuthController(
         DayhomeFlowContext context,
         IConfiguration configuration,
-        LoginAttemptLimiter loginAttemptLimiter)
+        LoginAttemptLimiter loginAttemptLimiter,
+        EmailConfirmation emailConfirmation)
     {
         _context = context;
         _configuration = configuration;
         _loginAttemptLimiter = loginAttemptLimiter;
+        _emailConfirmation = emailConfirmation;
     }
 
 
@@ -62,6 +66,9 @@ public class AuthController : ControllerBase
 
         _context.ProviderProfiles.Add(profile);
         await _context.SaveChangesAsync();
+
+        // Not awaited, so a slow or failed email never holds up signing up.
+        _ = _emailConfirmation.SendAsync(user);
 
         var token = GenerateJwtToken(user);
 

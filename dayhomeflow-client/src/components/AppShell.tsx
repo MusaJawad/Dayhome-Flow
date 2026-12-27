@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { endSession, getToken } from "../lib/session";
+import ConfirmEmail from "./ConfirmEmail";
 import Logo from "./Logo";
 
 const links = [
@@ -46,6 +47,7 @@ function AppShell() {
       </header>
 
       <main id="main" className="page" tabIndex={-1}>
+        <ConfirmEmail />
         <div key={pathname} className="page-in"><Outlet /></div>
       </main>
     </div>

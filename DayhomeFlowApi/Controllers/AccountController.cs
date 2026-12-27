@@ -23,16 +23,22 @@ public class AccountController : ControllerBase
 
     private readonly DayhomeFlowContext _context;
     private readonly IConfiguration _configuration;
-    private readonly PasswordResetEmailSender _emailSender;
+    private readonly AccountEmailSender _emailSender;
+    private readonly EmailConfirmation _emailConfirmation;
+    private readonly ConfirmationEmailLimiter _confirmationEmailLimiter;
 
     public AccountController(
         DayhomeFlowContext context,
         IConfiguration configuration,
-        PasswordResetEmailSender emailSender)
+        AccountEmailSender emailSender,
+        EmailConfirmation emailConfirmation,
+        ConfirmationEmailLimiter confirmationEmailLimiter)
     {
         _context = context;
         _configuration = configuration;
         _emailSender = emailSender;
+        _emailConfirmation = emailConfirmation;
+        _confirmationEmailLimiter = confirmationEmailLimiter;
     }
 
     [HttpPost("forgot-password")]
@@ -73,7 +79,7 @@ public class AccountController : ControllerBase
 
                 // The token sits after "#", so browsers never send it to a server or log it.
                 // Sending is not awaited, so response time doesn't reveal who has an account.
-                _ = _emailSender.SendAsync(user.Email, $"{GetFrontendUrl()}/reset-password#{token}");
+                _ = _emailSender.SendPasswordResetAsync(user.Email, $"{FrontendUrl.Get(_configuration)}/reset-password#{token}");
             }
         }
 
@@ -103,10 +109,77 @@ public class AccountController : ControllerBase
         var user = await _context.Users.SingleAsync(u => u.Id == token.UserId);
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
         user.PasswordChangedAt = now;
+        // The link only reached the owner of this inbox, so the address is confirmed too.
+        user.EmailConfirmedAt ??= now;
 
         await _context.PasswordResetTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync();
         await _context.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        return NoContent();
+    }
+
+    [Authorize]
+    [DisableRateLimiting]
+    [HttpGet("status")]
+    public async Task<ActionResult<AccountStatusDto>> Status()
+    {
+        var user = await GetUserAsync();
+
+        return new AccountStatusDto
+        {
+            Email = user.Email,
+            EmailConfirmed = user.EmailConfirmedAt != null,
+            CanSendEmail = _emailSender.IsAvailable
+        };
+    }
+
+    [Authorize]
+    [HttpPost("send-confirmation")]
+    public async Task<IActionResult> SendConfirmation()
+    {
+        var user = await GetUserAsync();
+
+        if (user.EmailConfirmedAt != null)
+        {
+            return NoContent();
+        }
+
+        if (!_emailSender.IsAvailable)
+        {
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                new { message = "Confirmation emails aren't set up yet." });
+        }
+
+        if (!_confirmationEmailLimiter.TryAcquire(user.Id))
+        {
+            return StatusCode(
+                StatusCodes.Status429TooManyRequests,
+                new { message = "We've sent a few already. Check your junk folder, or try again in an hour." });
+        }
+
+        _ = _emailConfirmation.SendAsync(user);
+
+        return NoContent();
+    }
+
+    [HttpPost("confirm-email")]
+    public async Task<IActionResult> ConfirmEmail(ConfirmEmailDto dto)
+    {
+        var confirmed = await _emailConfirmation.ReadAsync(dto.Token);
+        var user = confirmed is { } link
+            ? await _context.Users.FirstOrDefaultAsync(u => u.Id == link.UserId && u.Email == link.Email)
+            : null;
+
+        if (user == null)
+        {
+            return BadRequest(new { message = "This link has expired or isn't complete. Log in to send a new one." });
+        }
+
+        // Opening the link twice is fine.
+        user.EmailConfirmedAt ??= DateTime.UtcNow;
+        await _context.SaveChangesAsync();
 
         return NoContent();
     }
@@ -116,8 +189,7 @@ public class AccountController : ControllerBase
     [HttpPost("delete")]
     public async Task<IActionResult> Delete(DeleteAccountDto dto)
     {
-        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var user = await _context.Users.SingleAsync(u => u.Id == userId);
+        var user = await GetUserAsync();
 
         if (!BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
         {
@@ -131,17 +203,10 @@ public class AccountController : ControllerBase
         return NoContent();
     }
 
-    private string GetFrontendUrl()
+    private Task<User> GetUserAsync()
     {
-        var url = _configuration["FrontendUrl"];
-
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            url = _configuration.GetSection("AllowedOrigins").Get<string[]>()?.FirstOrDefault()
-                ?? "http://localhost:5173";
-        }
-
-        return url.TrimEnd('/');
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        return _context.Users.SingleAsync(u => u.Id == userId);
     }
 
     private static string Hash(string token) =>
