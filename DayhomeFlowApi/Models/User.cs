@@ -15,6 +15,9 @@ public class User
 
     public DateTime? PasswordChangedAt { get; set; }
 
+    /// <summary>Null until the owner opens a confirmation link. Logging in never depends on it.</summary>
+    public DateTime? EmailConfirmedAt { get; set; }
+
     public ProviderProfile? ProviderProfile { get; set; }
 
     public List<Child> Children { get; set; } = new();

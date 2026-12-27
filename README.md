@@ -129,6 +129,8 @@ Provider-owned record filtering
 
 Rate limiting on registration and login endpoints
 
+Password reset and email confirmation links ([setup](docs/email-setup.md))
+
 Environment-based secret management
 
 Restricted CORS configuration
@@ -239,8 +241,6 @@ Main API Areas
 The API supports authentication, provider profile management, child-record CRUD operations, attendance tracking, monthly invoice previews, and Excel exports.
 
 Current Roadmap
-
-Email verification or invite-based registration
 
 Expanded automated API and frontend tests
 

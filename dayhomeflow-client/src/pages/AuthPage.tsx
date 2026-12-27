@@ -38,7 +38,7 @@ function AuthPage({ mode }: { mode: "login" | "signup" }) {
             phone: text("phone") || null
           });
       startSession(data.token, data.email);
-      navigate("/today", { replace: true });
+      navigate("/today", { replace: true, state: isLogin ? undefined : { isNew: true } });
     } catch (err) {
       setError(errorText(err, "That didn't go through. Try again."));
       setIsSending(false);

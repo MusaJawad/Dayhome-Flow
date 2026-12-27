@@ -118,7 +118,9 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AddSingleton<LoginAttemptLimiter>();
-builder.Services.AddHttpClient<PasswordResetEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.AddSingleton<ConfirmationEmailLimiter>();
+builder.Services.AddHttpClient<AccountEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(30));
+builder.Services.AddTransient<EmailConfirmation>();
 
 var app = builder.Build();
 

@@ -7,6 +7,7 @@ const titles: Record<string, string> = {
   "/signup": "Sign up",
   "/forgot-password": "Reset your password",
   "/reset-password": "New password",
+  "/verify-email": "Confirm your email",
   "/privacy": "Privacy policy",
   "/terms": "Terms",
   "/today": "Today",
