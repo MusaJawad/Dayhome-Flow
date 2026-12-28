@@ -26,9 +26,17 @@ Thumbs.db
 !.env.example
 *.pfx
 *.pem
+*.key
+secrets.json
+appsettings.*.json
 
-# Real attendance sheets must never be committed
+# Real attendance sheets, invoices and databases must never be committed
 ml/scan/real/
+*.xlsx
+!DayhomeFlowApi/Templates/EducatorInvoiceTemplate.xlsx
+*.db
+*.db-*
+*.sqlite*
 
 # Training data and checkpoints
 ml/**/__pycache__/
