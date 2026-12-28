@@ -33,7 +33,7 @@ appsettings.*.json
 # Real attendance sheets, invoices and databases must never be committed
 ml/scan/real/
 *.xlsx
-!DayhomeFlowApi/Templates/EducatorInvoiceTemplate.xlsx
+invoice-form.txt
 *.db
 *.db-*
 *.sqlite*

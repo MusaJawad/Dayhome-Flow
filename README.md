@@ -46,7 +46,7 @@ flowchart LR
 | [`dayhomeflow-client`](dayhomeflow-client) | The website, in React, TypeScript and Vite. Hosted on Vercel. |
 | [`DayhomeFlowApi`](DayhomeFlowApi) | The API, in C# with ASP.NET Core and EF Core. Runs in Docker on Render. |
 | [`ml/scan`](ml/scan) | Training and testing for the scanner, in Python. |
-| [`docs`](docs) | Setting up password reset and confirmation emails. |
+| [`docs`](docs) | Setting up emails and the invoice form. |
 
 Every account only sees its own records. Passwords are hashed with BCrypt, logins are rate limited, and
 keys are kept out of the code.
@@ -77,4 +77,5 @@ npm run dev
 Made by Musa Jawad in Calgary. [Portfolio](https://musa-jawad-portfolio.vercel.app) ·
 [LinkedIn](https://www.linkedin.com/in/musa-jawad-208807239/)
 
-The invoice form belongs to the Calgary & Region Family Day Home Agency. DayhomeFlow isn't part of the agency.
+The invoice form belongs to the Calgary & Region Family Day Home Agency. DayhomeFlow isn't part of the agency,
+so the form isn't in this repo. Without it, the app fills in a plain practice form ([setup](docs/invoice-form.md)).

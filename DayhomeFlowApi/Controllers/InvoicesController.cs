@@ -3,6 +3,7 @@ using System.Security.Claims;
 using ClosedXML.Excel;
 using DayhomeFlowApi.Data;
 using DayhomeFlowApi.Dtos;
+using DayhomeFlowApi.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,12 +26,12 @@ public class InvoicesController : ControllerBase
     private const int ParentNameMaxRows = ChildrenPerPage;
 
     private readonly DayhomeFlowContext _context;
-    private readonly IWebHostEnvironment _environment;
+    private readonly InvoiceForm _invoiceForm;
 
-    public InvoicesController(DayhomeFlowContext context, IWebHostEnvironment environment)
+    public InvoicesController(DayhomeFlowContext context, InvoiceForm invoiceForm)
     {
         _context = context;
-        _environment = environment;
+        _invoiceForm = invoiceForm;
     }
 
     [HttpGet("preview")]
@@ -69,18 +70,8 @@ public class InvoicesController : ControllerBase
         var providerProfile = await _context.ProviderProfiles
             .FirstOrDefaultAsync(p => p.UserId == userId);
 
-        var templatePath = Path.Combine(
-            _environment.ContentRootPath,
-            "Templates",
-            "EducatorInvoiceTemplate.xlsx");
-
-        if (!System.IO.File.Exists(templatePath))
-        {
-            return NotFound("Excel template file was not found on the server.");
-        }
-
-        using var workbook = new XLWorkbook(templatePath);
-        var worksheet = workbook.Worksheet("Educator Invoice - v3");
+        using var workbook = _invoiceForm.Open();
+        var worksheet = workbook.Worksheet(InvoiceForm.SheetName);
 
         FillHeader(worksheet, providerProfile, month, year);
         ClearMainInvoiceRows(worksheet);
@@ -100,7 +91,7 @@ public class InvoicesController : ControllerBase
 
         for (var page = 2; page <= childPages.Count; page++)
         {
-            worksheets.Add(worksheet.CopyTo($"Educator Invoice - v3 ({page})"));
+            worksheets.Add(worksheet.CopyTo($"{InvoiceForm.SheetName} ({page})"));
         }
 
         for (var page = 0; page < childPages.Count; page++)

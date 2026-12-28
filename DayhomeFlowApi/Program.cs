@@ -117,6 +117,7 @@ builder.Services.AddRateLimiter(options =>
             _ => AuthRateLimits.PerMinute(10)));
 });
 
+builder.Services.AddSingleton(InvoiceForm.Load(builder.Configuration, builder.Environment));
 builder.Services.AddSingleton<LoginAttemptLimiter>();
 builder.Services.AddSingleton<ConfirmationEmailLimiter>();
 builder.Services.AddHttpClient<AccountEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(30));
